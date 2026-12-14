@@ -173,7 +173,7 @@
       <h2>3. 표시 옵션 &amp; 공간 목록</h2>
       <div class="row" style="font-size:12px;">
         <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
-          <input type="checkbox" id="chk-labels" /> 강의실 호수 항상 표시
+          <input type="checkbox" id="chk-labels" checked /> 강의실·시설 이름 모두 표시
         </label>
         <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
           <input type="checkbox" id="chk-graph" /> 복도 그래프 보기
@@ -356,6 +356,9 @@
 
           populateSectorDropdowns();
           renderFloor();
+        }).catch(function (err) {
+          statusEl.textContent = '도면 로드 실패: ' + (err && err.message ? err.message : String(err));
+          routeLogEl.textContent = '로컬 서버(http://localhost:8089)에서 열었는지 확인해 주세요.';
         });
       }
 
@@ -379,6 +382,9 @@
         var def = cat.buildings.some(function (b) { return b.id === 'it_college'; }) ? 'it_college' : cat.buildings[0].id;
         bldgSel.value = def;
         selectBuilding(def);
+      }).catch(function (err) {
+        statusEl.textContent = '카탈로그 로드 실패: ' + (err && err.message ? err.message : String(err));
+        routeLogEl.textContent = 'file:// 직접 열기는 브라우저가 차단합니다. 로컬 HTTP 서버(npx serve . -p 8089)에서 열어 주세요.';
       });
     })();
   </script>

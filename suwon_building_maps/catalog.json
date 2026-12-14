@@ -22,43 +22,43 @@
           "label": "지상 1층",
           "summary": "주출입구 · 학과사무실 · 강의실",
           "svg": "floors/1F.svg",
-          "sectorCount": 27,
-          "corridorNodeCount": 37
+          "sectorCount": 25,
+          "corridorNodeCount": 51
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "전공강의실 · 교수연구실",
           "svg": "floors/2F.svg",
-          "sectorCount": 26,
-          "corridorNodeCount": 39
+          "sectorCount": 24,
+          "corridorNodeCount": 50
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "인문사회계열 강의실 · 세미나실",
           "svg": "floors/3F.svg",
-          "sectorCount": 23,
-          "corridorNodeCount": 36
+          "sectorCount": 21,
+          "corridorNodeCount": 48
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "전공강의실 · 교수연구실",
           "svg": "floors/4F.svg",
-          "sectorCount": 28,
-          "corridorNodeCount": 40
+          "sectorCount": 26,
+          "corridorNodeCount": 55
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "교수연구실 · 대학원 세미나실",
           "svg": "floors/5F.svg",
-          "sectorCount": 28,
-          "corridorNodeCount": 40
+          "sectorCount": 26,
+          "corridorNodeCount": 54
         }
       ],
-      "sectorCount": 132,
+      "sectorCount": 122,
       "references": []
     },
     {
@@ -82,51 +82,51 @@
           "label": "지하 1층",
           "summary": "교직원식당 · 카페 · 세미나실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 30,
-          "corridorNodeCount": 33
+          "sectorCount": 23,
+          "corridorNodeCount": 18
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "주출입구 · 강의실 · 교육센터",
           "svg": "floors/1F.svg",
-          "sectorCount": 22,
-          "corridorNodeCount": 74
+          "sectorCount": 27,
+          "corridorNodeCount": 70
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "법학·행정학 강의실",
           "svg": "floors/2F.svg",
-          "sectorCount": 20,
-          "corridorNodeCount": 37
+          "sectorCount": 27,
+          "corridorNodeCount": 36
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "전공강의실 · 연구실",
           "svg": "floors/3F.svg",
-          "sectorCount": 26,
-          "corridorNodeCount": 45
+          "sectorCount": 33,
+          "corridorNodeCount": 44
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "교수연구실 · 세미나실",
           "svg": "floors/4F.svg",
-          "sectorCount": 27,
-          "corridorNodeCount": 37
+          "sectorCount": 33,
+          "corridorNodeCount": 39
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "교수연구실 · 강의실",
           "svg": "floors/5F.svg",
-          "sectorCount": 18,
-          "corridorNodeCount": 31
+          "sectorCount": 25,
+          "corridorNodeCount": 34
         }
       ],
-      "sectorCount": 143,
+      "sectorCount": 168,
       "references": []
     },
     {
@@ -151,59 +151,59 @@
           "label": "지하 2층",
           "summary": "지하2층 실험실·설비",
           "svg": "floors/B2F.svg",
-          "sectorCount": 17,
-          "corridorNodeCount": 32
+          "sectorCount": 2,
+          "corridorNodeCount": 4
         },
         {
           "floor": "B1F",
           "label": "지하 1층",
           "summary": "B101~B105 기초과학실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 24,
-          "corridorNodeCount": 9
+          "sectorCount": 12,
+          "corridorNodeCount": 11
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "101~105 강의실·실험실",
           "svg": "floors/1F.svg",
-          "sectorCount": 32,
-          "corridorNodeCount": 38
+          "sectorCount": 33,
+          "corridorNodeCount": 46
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "201~205 강의실",
           "svg": "floors/2F.svg",
-          "sectorCount": 26,
-          "corridorNodeCount": 35
+          "sectorCount": 28,
+          "corridorNodeCount": 41
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "301~305 화학·바이오 실험실",
           "svg": "floors/3F.svg",
-          "sectorCount": 21,
-          "corridorNodeCount": 36
+          "sectorCount": 23,
+          "corridorNodeCount": 41
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "401~405 전공실험실",
           "svg": "floors/4F.svg",
-          "sectorCount": 25,
-          "corridorNodeCount": 34
+          "sectorCount": 27,
+          "corridorNodeCount": 40
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "5층 교수연구실",
           "svg": "floors/5F.svg",
-          "sectorCount": 16,
-          "corridorNodeCount": 26
+          "sectorCount": 18,
+          "corridorNodeCount": 32
         }
       ],
-      "sectorCount": 162,
+      "sectorCount": 143,
       "references": []
     },
     {
@@ -227,51 +227,51 @@
           "label": "지하 1층",
           "summary": "지하 실험실·설비",
           "svg": "floors/B1F.svg",
-          "sectorCount": 62,
-          "corridorNodeCount": 94
+          "sectorCount": 6,
+          "corridorNodeCount": 3
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "주출입구 · 1층 강의실",
           "svg": "floors/1F.svg",
-          "sectorCount": 31,
-          "corridorNodeCount": 63
+          "sectorCount": 19,
+          "corridorNodeCount": 73
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "2층 실험실·강의실",
           "svg": "floors/2F.svg",
-          "sectorCount": 39,
-          "corridorNodeCount": 50
+          "sectorCount": 26,
+          "corridorNodeCount": 41
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "3층 강의실",
           "svg": "floors/3F.svg",
-          "sectorCount": 33,
-          "corridorNodeCount": 65
+          "sectorCount": 23,
+          "corridorNodeCount": 69
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "4층 연구실",
           "svg": "floors/4F.svg",
-          "sectorCount": 34,
-          "corridorNodeCount": 60
+          "sectorCount": 21,
+          "corridorNodeCount": 47
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "5층 연구실",
           "svg": "floors/5F.svg",
-          "sectorCount": 31,
-          "corridorNodeCount": 67
+          "sectorCount": 20,
+          "corridorNodeCount": 36
         }
       ],
-      "sectorCount": 230,
+      "sectorCount": 115,
       "references": []
     },
     {
@@ -295,51 +295,51 @@
           "label": "지상 1층",
           "summary": "학생회실 · 실험실 · 강의실",
           "svg": "floors/1F.svg",
-          "sectorCount": 129,
-          "corridorNodeCount": 122
+          "sectorCount": 23,
+          "corridorNodeCount": 98
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "전공강의실 · 실험실",
           "svg": "floors/2F.svg",
-          "sectorCount": 136,
-          "corridorNodeCount": 98
+          "sectorCount": 25,
+          "corridorNodeCount": 79
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "공학 실험실·강의실",
           "svg": "floors/3F.svg",
-          "sectorCount": 164,
-          "corridorNodeCount": 105
+          "sectorCount": 24,
+          "corridorNodeCount": 81
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "설계실 · 전공강의실",
           "svg": "floors/4F.svg",
-          "sectorCount": 175,
-          "corridorNodeCount": 82
+          "sectorCount": 27,
+          "corridorNodeCount": 57
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "전공실습실 · 연구실",
           "svg": "floors/5F.svg",
-          "sectorCount": 172,
-          "corridorNodeCount": 78
+          "sectorCount": 26,
+          "corridorNodeCount": 65
         },
         {
           "floor": "6F",
           "label": "지상 6층",
           "summary": "교수연구실 · 전산실습실",
           "svg": "floors/6F.svg",
-          "sectorCount": 170,
-          "corridorNodeCount": 92
+          "sectorCount": 24,
+          "corridorNodeCount": 80
         }
       ],
-      "sectorCount": 946,
+      "sectorCount": 149,
       "references": []
     },
     {
@@ -362,15 +362,15 @@
           "label": "지상 1층",
           "summary": "주출입구 · 실험실 · 강의실",
           "svg": "floors/1F.svg",
-          "sectorCount": 46,
-          "corridorNodeCount": 86
+          "sectorCount": 24,
+          "corridorNodeCount": 89
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "전공강의실 · 밧데리실",
           "svg": "floors/2F.svg",
-          "sectorCount": 40,
+          "sectorCount": 22,
           "corridorNodeCount": 9
         },
         {
@@ -378,27 +378,27 @@
           "label": "지상 3층",
           "summary": "공학 실험실",
           "svg": "floors/3F.svg",
-          "sectorCount": 24,
-          "corridorNodeCount": 89
+          "sectorCount": 22,
+          "corridorNodeCount": 81
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "전공강의실 · 연구실",
           "svg": "floors/4F.svg",
-          "sectorCount": 27,
-          "corridorNodeCount": 78
+          "sectorCount": 26,
+          "corridorNodeCount": 62
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "환경미생물·대기오염 실험실",
           "svg": "floors/5F.svg",
-          "sectorCount": 23,
-          "corridorNodeCount": 99
+          "sectorCount": 18,
+          "corridorNodeCount": 92
         }
       ],
-      "sectorCount": 160,
+      "sectorCount": 112,
       "references": []
     },
     {
@@ -423,32 +423,32 @@
           "label": "지하 1층",
           "summary": "지하 실험실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 27,
-          "corridorNodeCount": 23
+          "sectorCount": 9,
+          "corridorNodeCount": 17
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "주출입구 · 1층 강의실·실험실",
           "svg": "floors/1F.svg",
-          "sectorCount": 36,
-          "corridorNodeCount": 54
+          "sectorCount": 34,
+          "corridorNodeCount": 52
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "2층 강의실·연구실",
           "svg": "floors/2F.svg",
-          "sectorCount": 30,
-          "corridorNodeCount": 51
+          "sectorCount": 29,
+          "corridorNodeCount": 57
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "3층 강의실",
           "svg": "floors/3F.svg",
-          "sectorCount": 28,
-          "corridorNodeCount": 62
+          "sectorCount": 26,
+          "corridorNodeCount": 67
         },
         {
           "floor": "4F",
@@ -456,26 +456,26 @@
           "summary": "4층 연구실",
           "svg": "floors/4F.svg",
           "sectorCount": 25,
-          "corridorNodeCount": 28
+          "corridorNodeCount": 37
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "5층 연구실",
           "svg": "floors/5F.svg",
-          "sectorCount": 38,
-          "corridorNodeCount": 83
+          "sectorCount": 14,
+          "corridorNodeCount": 57
         },
         {
           "floor": "6F",
           "label": "지상 6층",
           "summary": "6층 영상실",
           "svg": "floors/6F.svg",
-          "sectorCount": 22,
+          "sectorCount": 20,
           "corridorNodeCount": 4
         }
       ],
-      "sectorCount": 206,
+      "sectorCount": 157,
       "references": []
     },
     {
@@ -499,31 +499,31 @@
           "label": "지하 1층",
           "summary": "지하 전기·기계실 · 실습실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 20,
-          "corridorNodeCount": 30
+          "sectorCount": 8,
+          "corridorNodeCount": 14
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "주출입구 · 1층 강의실",
           "svg": "floors/1F.svg",
-          "sectorCount": 25,
-          "corridorNodeCount": 53
+          "sectorCount": 30,
+          "corridorNodeCount": 45
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "전공강의실 · 조리/식품 실습실",
           "svg": "floors/2F.svg",
-          "sectorCount": 38,
-          "corridorNodeCount": 42
+          "sectorCount": 39,
+          "corridorNodeCount": 39
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "의류/생활과학 실습실",
           "svg": "floors/3F.svg",
-          "sectorCount": 22,
+          "sectorCount": 27,
           "corridorNodeCount": 18
         },
         {
@@ -531,19 +531,19 @@
           "label": "지상 4층",
           "summary": "전공강의실",
           "svg": "floors/4F.svg",
-          "sectorCount": 21,
-          "corridorNodeCount": 18
+          "sectorCount": 26,
+          "corridorNodeCount": 17
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "교수연구실",
           "svg": "floors/5F.svg",
-          "sectorCount": 23,
+          "sectorCount": 28,
           "corridorNodeCount": 17
         }
       ],
-      "sectorCount": 149,
+      "sectorCount": 158,
       "references": []
     },
     {
@@ -563,19 +563,19 @@
           "label": "지상 1층",
           "summary": "실내체육관 · 강의실 · 체력단련실",
           "svg": "floors/1F.svg",
-          "sectorCount": 60,
-          "corridorNodeCount": 52
+          "sectorCount": 52,
+          "corridorNodeCount": 53
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "체대 학장실 · 교수연구실 · 관람석",
           "svg": "floors/2F.svg",
-          "sectorCount": 80,
-          "corridorNodeCount": 77
+          "sectorCount": 63,
+          "corridorNodeCount": 59
         }
       ],
-      "sectorCount": 140,
+      "sectorCount": 115,
       "references": []
     },
     {
@@ -604,91 +604,91 @@
           "label": "지하 3층",
           "summary": "지하3층 설비·주차",
           "svg": "floors/B3F.svg",
-          "sectorCount": 159,
-          "corridorNodeCount": 287
+          "sectorCount": 49,
+          "corridorNodeCount": 153
         },
         {
           "floor": "B2F",
           "label": "지하 2층",
           "summary": "지하2층 실습·다목적",
           "svg": "floors/B2F.svg",
-          "sectorCount": 139,
-          "corridorNodeCount": 81
+          "sectorCount": 50,
+          "corridorNodeCount": 49
         },
         {
           "floor": "B1F",
           "label": "지하 1층",
           "summary": "지하1층 편의점·원형강의실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 153,
-          "corridorNodeCount": 299
+          "sectorCount": 47,
+          "corridorNodeCount": 158
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "1층 로비 · 계단강의실",
           "svg": "floors/1F.svg",
-          "sectorCount": 157,
-          "corridorNodeCount": 276
+          "sectorCount": 63,
+          "corridorNodeCount": 181
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "2층 강의실·프로젝트실",
           "svg": "floors/2F.svg",
-          "sectorCount": 168,
-          "corridorNodeCount": 263
+          "sectorCount": 43,
+          "corridorNodeCount": 140
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "3층 실험·강의실",
           "svg": "floors/3F.svg",
-          "sectorCount": 165,
-          "corridorNodeCount": 302
+          "sectorCount": 46,
+          "corridorNodeCount": 187
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "4층 실험·세미나실",
           "svg": "floors/4F.svg",
-          "sectorCount": 171,
-          "corridorNodeCount": 253
+          "sectorCount": 51,
+          "corridorNodeCount": 169
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "5층 실습실·연구실",
           "svg": "floors/5F.svg",
-          "sectorCount": 170,
-          "corridorNodeCount": 224
+          "sectorCount": 52,
+          "corridorNodeCount": 154
         },
         {
           "floor": "6F",
           "label": "지상 6층",
           "summary": "6층 연구실·학과사무실",
           "svg": "floors/6F.svg",
-          "sectorCount": 169,
-          "corridorNodeCount": 245
+          "sectorCount": 52,
+          "corridorNodeCount": 156
         },
         {
           "floor": "7F",
           "label": "지상 7층",
           "summary": "7층 연구실",
           "svg": "floors/7F.svg",
-          "sectorCount": 168,
-          "corridorNodeCount": 229
+          "sectorCount": 53,
+          "corridorNodeCount": 159
         },
         {
           "floor": "8F",
           "label": "지상 8층",
           "summary": "8층 연구실",
           "svg": "floors/8F.svg",
-          "sectorCount": 318,
-          "corridorNodeCount": 215
+          "sectorCount": 145,
+          "corridorNodeCount": 156
         }
       ],
-      "sectorCount": 1937,
+      "sectorCount": 651,
       "references": []
     },
     {
@@ -723,139 +723,139 @@
           "label": "지하 3층",
           "summary": "지하주차·기계실",
           "svg": "floors/B3F.svg",
-          "sectorCount": 82,
-          "corridorNodeCount": 152
+          "sectorCount": 33,
+          "corridorNodeCount": 68
         },
         {
           "floor": "B2F",
           "label": "지하 2층",
           "summary": "지하2층 다목적·주차",
           "svg": "floors/B2F.svg",
-          "sectorCount": 76,
-          "corridorNodeCount": 192
+          "sectorCount": 18,
+          "corridorNodeCount": 72
         },
         {
           "floor": "B1F",
           "label": "지하 1층",
           "summary": "CU편의점 · 원형계단강의실(B101~B104)",
           "svg": "floors/B1F.svg",
-          "sectorCount": 95,
-          "corridorNodeCount": 18
+          "sectorCount": 50,
+          "corridorNodeCount": 56
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "101 계단강의실 · 102 헬스장 · 103 독서실",
           "svg": "floors/1F.svg",
-          "sectorCount": 95,
-          "corridorNodeCount": 70
+          "sectorCount": 47,
+          "corridorNodeCount": 56
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "201 드림LAB · 203 컴퓨터실 · 216 기숙사행정실",
           "svg": "floors/2F.svg",
-          "sectorCount": 74,
-          "corridorNodeCount": 9
+          "sectorCount": 44,
+          "corridorNodeCount": 83
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "301 학장실 · 302 교학과 · 318 전산실",
           "svg": "floors/3F.svg",
-          "sectorCount": 89,
-          "corridorNodeCount": 9
+          "sectorCount": 43,
+          "corridorNodeCount": 82
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "강의실 · 컴퓨터실 · 호텔실험실 · 통계연구소",
           "svg": "floors/4F.svg",
-          "sectorCount": 92,
-          "corridorNodeCount": 8
+          "sectorCount": 45,
+          "corridorNodeCount": 59
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "강의실 · 507 컴퓨터실 · 508 학생회실",
           "svg": "floors/5F.svg",
-          "sectorCount": 85,
-          "corridorNodeCount": 9
+          "sectorCount": 46,
+          "corridorNodeCount": 70
         },
         {
           "floor": "6F",
           "label": "지상 6층",
           "summary": "강의실 · 611 대강당",
           "svg": "floors/6F.svg",
-          "sectorCount": 76,
-          "corridorNodeCount": 25
+          "sectorCount": 42,
+          "corridorNodeCount": 70
         },
         {
           "floor": "7F",
           "label": "지상 7층",
           "summary": "강의실 · 706 대기업취업반 · 707 회계사반",
           "svg": "floors/7F.svg",
-          "sectorCount": 66,
-          "corridorNodeCount": 8
+          "sectorCount": 38,
+          "corridorNodeCount": 39
         },
         {
           "floor": "8F",
           "label": "지상 8층",
           "summary": "교수연구실 · 세미나실",
           "svg": "floors/8F.svg",
-          "sectorCount": 98,
-          "corridorNodeCount": 42
+          "sectorCount": 40,
+          "corridorNodeCount": 90
         },
         {
           "floor": "9F",
           "label": "지상 9층",
           "summary": "교수연구실 (기준층)",
           "svg": "floors/9F.svg",
-          "sectorCount": 146,
-          "corridorNodeCount": 16
+          "sectorCount": 86,
+          "corridorNodeCount": 147
         },
         {
           "floor": "10F",
           "label": "지상 10층",
           "summary": "교수연구실 (기준층)",
           "svg": "floors/10F.svg",
-          "sectorCount": 146,
-          "corridorNodeCount": 16
+          "sectorCount": 86,
+          "corridorNodeCount": 147
         },
         {
           "floor": "11F",
           "label": "지상 11층",
           "summary": "기숙사 · 1117 세탁실 · 1118 사무실",
           "svg": "floors/11F.svg",
-          "sectorCount": 270,
-          "corridorNodeCount": 62
+          "sectorCount": 103,
+          "corridorNodeCount": 152
         },
         {
           "floor": "12F",
           "label": "지상 12층",
           "summary": "기숙사 (기준층)",
           "svg": "floors/12F.svg",
-          "sectorCount": 270,
-          "corridorNodeCount": 62
+          "sectorCount": 103,
+          "corridorNodeCount": 152
         },
         {
           "floor": "13F",
           "label": "지상 13층",
           "summary": "기숙사 (기준층)",
           "svg": "floors/13F.svg",
-          "sectorCount": 226,
-          "corridorNodeCount": 28
+          "sectorCount": 89,
+          "corridorNodeCount": 128
         },
         {
           "floor": "14F",
           "label": "지상 14층",
           "summary": "기숙사 (기준층)",
           "svg": "floors/14F.svg",
-          "sectorCount": 226,
-          "corridorNodeCount": 28
+          "sectorCount": 89,
+          "corridorNodeCount": 128
         }
       ],
-      "sectorCount": 2212,
+      "sectorCount": 1002,
       "references": [
         "references/01_지하1층.JPG",
         "references/02_1층.JPG",
@@ -899,51 +899,51 @@
           "label": "지상 1층",
           "summary": "제1열람실 · 북센터 · 물품보관실 · 컨퍼런스센터",
           "svg": "floors/1F.svg",
-          "sectorCount": 30,
-          "corridorNodeCount": 111
+          "sectorCount": 33,
+          "corridorNodeCount": 70
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "제2·3·4열람실 · 휴게실",
           "svg": "floors/2F.svg",
-          "sectorCount": 41,
-          "corridorNodeCount": 88
+          "sectorCount": 52,
+          "corridorNodeCount": 76
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "대출실 · 전자도서실 · 제5열람실",
           "svg": "floors/3F.svg",
-          "sectorCount": 38,
-          "corridorNodeCount": 86
+          "sectorCount": 36,
+          "corridorNodeCount": 89
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "정기간행물실 · 참고열람실 · 논문자료실",
           "svg": "floors/4F.svg",
-          "sectorCount": 33,
-          "corridorNodeCount": 95
+          "sectorCount": 38,
+          "corridorNodeCount": 90
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "박물관 · 양서열람실 · 제1~3진열실",
           "svg": "floors/5F.svg",
-          "sectorCount": 169,
-          "corridorNodeCount": 150
+          "sectorCount": 47,
+          "corridorNodeCount": 116
         },
         {
           "floor": "6F",
           "label": "지상 6층",
           "summary": "동서열람실 · 세미나실",
           "svg": "floors/6F.svg",
-          "sectorCount": 23,
-          "corridorNodeCount": 68
+          "sectorCount": 26,
+          "corridorNodeCount": 74
         }
       ],
-      "sectorCount": 340,
+      "sectorCount": 238,
       "references": [
         "references/01_floor_01.gif",
         "references/02_floor_02.gif",
@@ -973,35 +973,35 @@
           "label": "지하 1층",
           "summary": "탁구장 · 중앙동아리실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 37,
-          "corridorNodeCount": 48
+          "sectorCount": 35,
+          "corridorNodeCount": 54
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "학적과 · 보건실 · 신한은행 · 안경점 · 증명발급",
           "svg": "floors/1F.svg",
-          "sectorCount": 49,
-          "corridorNodeCount": 71
+          "sectorCount": 40,
+          "corridorNodeCount": 70
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "총학생회 · ESL상담 · 예비군연대 · 상담연구소",
           "svg": "floors/2F.svg",
-          "sectorCount": 47,
-          "corridorNodeCount": 57
+          "sectorCount": 44,
+          "corridorNodeCount": 67
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "학생지원처 · 동아리방",
           "svg": "floors/3F.svg",
-          "sectorCount": 10,
-          "corridorNodeCount": 13
+          "sectorCount": 7,
+          "corridorNodeCount": 9
         }
       ],
-      "sectorCount": 143,
+      "sectorCount": 126,
       "references": [
         "references/blog_floor_guide.txt"
       ]
@@ -1025,35 +1025,35 @@
           "label": "지하 1층",
           "summary": "지하 실기·작업실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 5,
-          "corridorNodeCount": 5
+          "sectorCount": 6,
+          "corridorNodeCount": 3
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "계단강의실 · 학과사무실 · 서양화 실기실",
           "svg": "floors/1F.svg",
-          "sectorCount": 59,
-          "corridorNodeCount": 92
+          "sectorCount": 31,
+          "corridorNodeCount": 84
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "PC실 · 암실 · 소장고 · 미대 학장실 · 교학과",
           "svg": "floors/2F.svg",
-          "sectorCount": 48,
-          "corridorNodeCount": 11
+          "sectorCount": 33,
+          "corridorNodeCount": 31
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "고운미술관(전시실) · 휴게실 · 교수연구실",
           "svg": "floors/3F.svg",
-          "sectorCount": 59,
-          "corridorNodeCount": 56
+          "sectorCount": 33,
+          "corridorNodeCount": 52
         }
       ],
-      "sectorCount": 171,
+      "sectorCount": 103,
       "references": [
         "references/01_1층.PNG",
         "references/03_2층.PNG",
@@ -1081,43 +1081,43 @@
           "label": "지하 1층",
           "summary": "지하 작업실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 30,
-          "corridorNodeCount": 38
+          "sectorCount": 7,
+          "corridorNodeCount": 3
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "101~105 조소·도예 실습실",
           "svg": "floors/1F.svg",
-          "sectorCount": 30,
-          "corridorNodeCount": 72
+          "sectorCount": 24,
+          "corridorNodeCount": 65
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "201~205 공예 실습실",
           "svg": "floors/2F.svg",
-          "sectorCount": 45,
-          "corridorNodeCount": 72
+          "sectorCount": 30,
+          "corridorNodeCount": 47
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "301~305 실기실",
           "svg": "floors/3F.svg",
-          "sectorCount": 46,
-          "corridorNodeCount": 54
+          "sectorCount": 29,
+          "corridorNodeCount": 43
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "4층 작업실",
           "svg": "floors/4F.svg",
-          "sectorCount": 42,
-          "corridorNodeCount": 91
+          "sectorCount": 20,
+          "corridorNodeCount": 60
         }
       ],
-      "sectorCount": 193,
+      "sectorCount": 110,
       "references": []
     },
     {
@@ -1147,99 +1147,99 @@
           "label": "지하 1층",
           "summary": "전기·기계·저수조",
           "svg": "floors/B1F.svg",
-          "sectorCount": 31,
-          "corridorNodeCount": 19
+          "sectorCount": 19,
+          "corridorNodeCount": 36
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "전시실 · 안내데스크 · 사이언스홀",
           "svg": "floors/1F.svg",
-          "sectorCount": 50,
-          "corridorNodeCount": 49
+          "sectorCount": 26,
+          "corridorNodeCount": 92
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "203~210 연구실",
           "svg": "floors/2F.svg",
-          "sectorCount": 54,
-          "corridorNodeCount": 47
+          "sectorCount": 26,
+          "corridorNodeCount": 87
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "301~304 연구실",
           "svg": "floors/3F.svg",
-          "sectorCount": 54,
-          "corridorNodeCount": 30
+          "sectorCount": 28,
+          "corridorNodeCount": 70
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "401~404 창업보육센터",
           "svg": "floors/4F.svg",
-          "sectorCount": 30,
-          "corridorNodeCount": 25
+          "sectorCount": 16,
+          "corridorNodeCount": 19
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "501~509 연구실",
           "svg": "floors/5F.svg",
-          "sectorCount": 58,
-          "corridorNodeCount": 73
+          "sectorCount": 36,
+          "corridorNodeCount": 61
         },
         {
           "floor": "6F",
           "label": "지상 6층",
           "summary": "6층 연구실",
           "svg": "floors/6F.svg",
-          "sectorCount": 62,
-          "corridorNodeCount": 80
+          "sectorCount": 40,
+          "corridorNodeCount": 69
         },
         {
           "floor": "7F",
           "label": "지상 7층",
           "summary": "701~709 연구실",
           "svg": "floors/7F.svg",
-          "sectorCount": 64,
-          "corridorNodeCount": 78
+          "sectorCount": 41,
+          "corridorNodeCount": 66
         },
         {
           "floor": "8F",
           "label": "지상 8층",
           "summary": "8층 연구실",
           "svg": "floors/8F.svg",
-          "sectorCount": 64,
-          "corridorNodeCount": 82
+          "sectorCount": 42,
+          "corridorNodeCount": 71
         },
         {
           "floor": "9F",
           "label": "지상 9층",
           "summary": "901~907 연구실",
           "svg": "floors/9F.svg",
-          "sectorCount": 71,
-          "corridorNodeCount": 86
+          "sectorCount": 46,
+          "corridorNodeCount": 73
         },
         {
           "floor": "10F",
           "label": "지상 10층",
           "summary": "1001~1005 연구실",
           "svg": "floors/10F.svg",
-          "sectorCount": 65,
-          "corridorNodeCount": 78
+          "sectorCount": 42,
+          "corridorNodeCount": 67
         },
         {
           "floor": "11F",
           "label": "지상 11층",
           "summary": "1101~1103 기업입주실",
           "svg": "floors/11F.svg",
-          "sectorCount": 50,
-          "corridorNodeCount": 80
+          "sectorCount": 28,
+          "corridorNodeCount": 65
         }
       ],
-      "sectorCount": 653,
+      "sectorCount": 390,
       "references": []
     },
     {
@@ -1261,35 +1261,35 @@
           "label": "지하 1층",
           "summary": "A동 지하층",
           "svg": "floors/B1F.svg",
-          "sectorCount": 9,
-          "corridorNodeCount": 11
+          "sectorCount": 8,
+          "corridorNodeCount": 9
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "A동 1층",
           "svg": "floors/1F.svg",
-          "sectorCount": 73,
-          "corridorNodeCount": 79
+          "sectorCount": 69,
+          "corridorNodeCount": 80
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "A동 2층",
           "svg": "floors/2F.svg",
-          "sectorCount": 75,
-          "corridorNodeCount": 77
+          "sectorCount": 70,
+          "corridorNodeCount": 79
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "A동 3층",
           "svg": "floors/3F.svg",
-          "sectorCount": 61,
-          "corridorNodeCount": 62
+          "sectorCount": 57,
+          "corridorNodeCount": 63
         }
       ],
-      "sectorCount": 218,
+      "sectorCount": 204,
       "references": []
     },
     {
@@ -1310,27 +1310,27 @@
           "label": "지상 1층",
           "summary": "B동 1층",
           "svg": "floors/1F.svg",
-          "sectorCount": 91,
-          "corridorNodeCount": 48
+          "sectorCount": 45,
+          "corridorNodeCount": 3
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "B동 2층",
           "svg": "floors/2F.svg",
-          "sectorCount": 146,
-          "corridorNodeCount": 68
+          "sectorCount": 66,
+          "corridorNodeCount": 46
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "B동 3층",
           "svg": "floors/3F.svg",
-          "sectorCount": 141,
-          "corridorNodeCount": 8
+          "sectorCount": 69,
+          "corridorNodeCount": 38
         }
       ],
-      "sectorCount": 378,
+      "sectorCount": 180,
       "references": []
     },
     {
@@ -1351,27 +1351,27 @@
           "label": "지상 1층",
           "summary": "C동 1층",
           "svg": "floors/1F.svg",
-          "sectorCount": 91,
-          "corridorNodeCount": 48
+          "sectorCount": 45,
+          "corridorNodeCount": 3
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "C동 2층",
           "svg": "floors/2F.svg",
-          "sectorCount": 146,
-          "corridorNodeCount": 68
+          "sectorCount": 66,
+          "corridorNodeCount": 46
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "C동 3층",
           "svg": "floors/3F.svg",
-          "sectorCount": 141,
-          "corridorNodeCount": 8
+          "sectorCount": 69,
+          "corridorNodeCount": 38
         }
       ],
-      "sectorCount": 378,
+      "sectorCount": 180,
       "references": []
     },
     {
@@ -1394,15 +1394,15 @@
           "label": "지하 2층",
           "summary": "B201~B213 개인연습실·관학합주실",
           "svg": "floors/B2F.svg",
-          "sectorCount": 43,
-          "corridorNodeCount": 76
+          "sectorCount": 31,
+          "corridorNodeCount": 43
         },
         {
           "floor": "B1F",
           "label": "지하 1층",
           "summary": "B101~B117 방음 개인연습실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 58,
+          "sectorCount": 39,
           "corridorNodeCount": 39
         },
         {
@@ -1410,27 +1410,27 @@
           "label": "지상 1층",
           "summary": "콘서트홀 · 국악/오케스트라실",
           "svg": "floors/1F.svg",
-          "sectorCount": 43,
-          "corridorNodeCount": 89
+          "sectorCount": 66,
+          "corridorNodeCount": 85
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "전공레슨실 · 음향도서실 · 학생회실",
           "svg": "floors/2F.svg",
-          "sectorCount": 58,
-          "corridorNodeCount": 81
+          "sectorCount": 63,
+          "corridorNodeCount": 79
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "시청각실 · 클래스피아노실 · 레슨실",
           "svg": "floors/3F.svg",
-          "sectorCount": 49,
-          "corridorNodeCount": 68
+          "sectorCount": 57,
+          "corridorNodeCount": 64
         }
       ],
-      "sectorCount": 251,
+      "sectorCount": 256,
       "references": [
         "references/01_1층.jpg",
         "references/02_2층.jpg",
@@ -1459,51 +1459,51 @@
           "label": "지하 2층",
           "summary": "소극장 · 연영과 연습실",
           "svg": "floors/B2F.svg",
-          "sectorCount": 16,
-          "corridorNodeCount": 11
+          "sectorCount": 13,
+          "corridorNodeCount": 24
         },
         {
           "floor": "B1F",
           "label": "지하 1층",
           "summary": "실습실 · 연습실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 84,
-          "corridorNodeCount": 45
+          "sectorCount": 91,
+          "corridorNodeCount": 54
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "기숙사행정실 · 학생식당 · 매점 · 헬스장",
           "svg": "floors/1F.svg",
-          "sectorCount": 45,
-          "corridorNodeCount": 78
+          "sectorCount": 38,
+          "corridorNodeCount": 77
         },
         {
           "floor": "2F",
           "label": "지상 2층",
           "summary": "강의실 · 호텔실습실 · 교직원식당 · 도서관",
           "svg": "floors/2F.svg",
-          "sectorCount": 33,
-          "corridorNodeCount": 67
+          "sectorCount": 30,
+          "corridorNodeCount": 63
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "연영과 사무실 · 교수연구실",
           "svg": "floors/3F.svg",
-          "sectorCount": 19,
-          "corridorNodeCount": 47
+          "sectorCount": 15,
+          "corridorNodeCount": 38
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "편집실 · 오디오실 · 강의실",
           "svg": "floors/4F.svg",
-          "sectorCount": 17,
-          "corridorNodeCount": 45
+          "sectorCount": 13,
+          "corridorNodeCount": 37
         }
       ],
-      "sectorCount": 214,
+      "sectorCount": 200,
       "references": [
         "references/blog_floor_guide.txt"
       ]
@@ -1531,16 +1531,16 @@
           "label": "지하 1층",
           "summary": "B102~B108 전공 강의실",
           "svg": "floors/B1F.svg",
-          "sectorCount": 38,
-          "corridorNodeCount": 44
+          "sectorCount": 35,
+          "corridorNodeCount": 21
         },
         {
           "floor": "1F",
           "label": "지상 1층",
           "summary": "스낵코너 · 매점 · 학생식당 · 교직원식당",
           "svg": "floors/1F.svg",
-          "sectorCount": 45,
-          "corridorNodeCount": 66
+          "sectorCount": 31,
+          "corridorNodeCount": 49
         },
         {
           "floor": "2F",
@@ -1548,50 +1548,50 @@
           "summary": "대강의실(209) · 취업정보처 · 대학원교학과",
           "svg": "floors/2F.svg",
           "sectorCount": 51,
-          "corridorNodeCount": 68
+          "corridorNodeCount": 76
         },
         {
           "floor": "3F",
           "label": "지상 3층",
           "summary": "강의실 · 영재교육원",
           "svg": "floors/3F.svg",
-          "sectorCount": 44,
-          "corridorNodeCount": 67
+          "sectorCount": 41,
+          "corridorNodeCount": 62
         },
         {
           "floor": "4F",
           "label": "지상 4층",
           "summary": "패션디자인 자료실 · 강의실",
           "svg": "floors/4F.svg",
-          "sectorCount": 31,
-          "corridorNodeCount": 75
+          "sectorCount": 29,
+          "corridorNodeCount": 50
         },
         {
           "floor": "5F",
           "label": "지상 5층",
           "summary": "대형강의실(506/507) · 취업지원상담",
           "svg": "floors/5F.svg",
-          "sectorCount": 31,
-          "corridorNodeCount": 75
+          "sectorCount": 28,
+          "corridorNodeCount": 59
         },
         {
           "floor": "6F",
           "label": "지상 6층",
           "summary": "국제어학원 · 교양대 교학과 · 강의실",
           "svg": "floors/6F.svg",
-          "sectorCount": 31,
-          "corridorNodeCount": 67
+          "sectorCount": 33,
+          "corridorNodeCount": 54
         },
         {
           "floor": "7F",
           "label": "지상 7층",
           "summary": "7층 강의실·설비",
           "svg": "floors/7F.svg",
-          "sectorCount": 31,
-          "corridorNodeCount": 67
+          "sectorCount": 30,
+          "corridorNodeCount": 59
         }
       ],
-      "sectorCount": 302,
+      "sectorCount": 278,
       "references": [
         "references/01_종강1층.png",
         "references/02_강의동2층.png",
@@ -1621,7 +1621,7 @@
           "label": "지상 1층",
           "summary": "대극장(100) · 소극장(101) · 강의실 · 학생회실 · 접견실",
           "svg": "floors/1F.svg",
-          "sectorCount": 77,
+          "sectorCount": 83,
           "corridorNodeCount": 23
         },
         {
@@ -1657,7 +1657,7 @@
           "corridorNodeCount": 23
         }
       ],
-      "sectorCount": 353,
+      "sectorCount": 359,
       "references": [
         "references/01_1층.jpg",
         "references/02_2층.jpg",
