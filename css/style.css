@@ -11459,13 +11459,32 @@ button {
   flex-shrink: 0;
 }
 
-.pm-unified-main .pm-canvas-wrap {
+.pm-canvas-stage-wrap {
+  position: relative;
   flex: 1;
   min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.pm-unified-main .pm-canvas-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
   position: relative;
   border-radius: 0;
   border: none;
   margin: 0;
+}
+
+.pm-unified-main .pm-floor-transition-bar {
+  top: 12px;
+  bottom: auto;
+  left: 12px;
+  right: 12px;
+  z-index: 30;
 }
 
 /* 호실 클릭 시 나타나는 [🚩 출발] / [🏁 도착] 말풍선 팝오버 */
@@ -11576,21 +11595,63 @@ button {
   background: #05264b;
 }
 
-/* 경로 생성 시 노출되는 컴팩트 하단 컨트롤 바 */
+/* 경로 생성 시 노출되는 슬라이드 바텀 시트 (드래그/터치 접기·펼치기) */
 .pm-route-control-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   background: #ffffff;
   border-top: 1px solid #cbd5e1;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  border-radius: 18px 18px 0 0;
+  padding: 0 12px calc(10px + env(safe-area-inset-bottom, 0px));
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  box-shadow: 0 -8px 22px rgba(15, 23, 42, 0.08);
-  flex-shrink: 0;
-  z-index: 20;
+  gap: 0;
+  box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.14);
+  z-index: 26;
+  transform: translateY(0px);
+  transition: transform 0.25s ease;
+  will-change: transform;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pm-route-control-bar.is-dragging {
+  transition: none !important;
 }
 
 .pm-route-control-bar.hidden {
   display: none !important;
+}
+
+.pm-rcb-handle-area {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  padding: 9px 0 6px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.pm-rcb-handle-area:active {
+  cursor: grabbing;
+}
+
+.pm-rcb-handle-pill {
+  width: 40px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background-color 0.15s ease, width 0.15s ease;
+}
+
+.pm-rcb-handle-area:hover .pm-rcb-handle-pill,
+.pm-route-control-bar.is-dragging .pm-rcb-handle-pill {
+  background: #94a3b8;
+  width: 46px;
 }
 
 .pm-rcb-top {
@@ -11598,29 +11659,40 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-}
-
-.pm-rcb-summary-col {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-  flex: 1;
+  padding: 2px 0 8px;
+  cursor: pointer;
+  touch-action: none;
 }
 
 .pm-rcb-title {
-  font-size: 13px;
+  font-size: 13.2px;
   font-weight: 800;
   color: #0f172a;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+  flex: 1;
+}
+
+.pm-rcb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 0;
+  transition: opacity 0.18s ease;
+}
+
+.pm-route-control-bar.is-collapsed .pm-rcb-body {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .pm-rcb-meta {
   font-size: 11.5px;
   font-weight: 700;
   color: #1d4ed8;
+  line-height: 1.25;
 }
 
 .pm-rcb-clear {
@@ -11705,7 +11777,7 @@ button {
   background: #b91c1c;
 }
 
-/* 실내 GPS (실험) 버튼 OFF/ON 스타일 명확 구분 */
+/* 실내 GPS 버튼 OFF/ON 스타일 명확 구분 */
 .pm-gps-locate-btn {
   border-color: #cbd5e1;
   background: #ffffff;
@@ -11727,11 +11799,14 @@ button {
     max-width: 560px;
   }
   .pm-route-control-bar {
+    left: 0;
+    right: 0;
     max-width: 640px;
     width: calc(100% - 24px);
-    margin: 0 auto 8px;
+    margin: 0 auto;
     border: 1px solid #cbd5e1;
-    border-radius: 16px;
-    padding: 10px 14px;
+    border-bottom: none;
+    border-radius: 18px 18px 0 0;
+    padding: 0 14px 10px;
   }
 }

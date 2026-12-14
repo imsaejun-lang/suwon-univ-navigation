@@ -130,13 +130,16 @@
       this._lastTickRenderAt = 0;
       this._searchSeq = 0;
 
-      // SVG 줌/팬 상태
+      // SVG 줌/팬 및 하단 경로 슬라이드 시트 상태
       this.zoom = 1;
       this.panX = 0;
       this.panY = 0;
       this._dragState = null;
       this._pinchState = null;
       this._suppressNextClick = false;
+      this.isRouteSheetCollapsed = false;
+      this._routeSheetDrag = null;
+      this._lastRouteKey = null;
 
       this.dom = {};
       this.cacheDom();
@@ -240,12 +243,12 @@
       this.dom.floorTransitionBar = document.getElementById('pmFloorTransitionBar');
       this.dom.floorTransitionMsg = document.getElementById('pmFloorTransitionMsg');
       this.dom.floorTransitionConfirmBtn = document.getElementById('pmFloorTransitionConfirmBtn');
-      this.dom.zoomInBtn = document.getElementById('pmZoomInBtn');
-      this.dom.zoomOutBtn = document.getElementById('pmZoomOutBtn');
-      this.dom.zoomResetBtn = document.getElementById('pmZoomResetBtn');
 
-      // 경로 생성 시 노출되는 컴팩트 하단 컨트롤 바
+      // 경로 생성 시 노출되는 슬라이드 바텀 시트 컨트롤 바
       this.dom.routeControlBar = document.getElementById('pmRouteControlBar');
+      this.dom.routeSheetHandle = document.getElementById('pmRouteSheetHandle');
+      this.dom.routeSheetHeader = document.getElementById('pmRouteSheetHeader');
+      this.dom.routeSheetBody = document.getElementById('pmRouteSheetBody');
       this.dom.routeSummaryText = document.getElementById('pmRouteSummaryText');
       this.dom.routeMetricText = document.getElementById('pmRouteMetricText');
       this.dom.routeFloorChips = document.getElementById('pmRouteFloorChips');
@@ -395,18 +398,178 @@
         });
       }
 
-      // 6) 줌/팬 컨트롤
-      if (this.dom.zoomInBtn) {
-        this.dom.zoomInBtn.addEventListener('click', () => this.setZoom(this.zoom * 1.25));
-      }
-      if (this.dom.zoomOutBtn) {
-        this.dom.zoomOutBtn.addEventListener('click', () => this.setZoom(this.zoom / 1.25));
-      }
-      if (this.dom.zoomResetBtn) {
-        this.dom.zoomResetBtn.addEventListener('click', () => this.resetViewTransform());
+      // 6) 도면 제스처(두 손가락 핀치 줌 · 한 손가락 드래그 이동) & 하단 경로 슬라이드 바텀 시트
+      this.initZoomPanGestures();
+      this.initRouteSheetGestures();
+    }
+
+    /**
+     * 하단 경로 바텀 시트 슬라이드(드래그/터치 접기·펼치기) 및 배경 도면 이벤트 전파 차단
+     */
+    initRouteSheetGestures() {
+      const sheet = this.dom.routeControlBar;
+      const handle = this.dom.routeSheetHandle;
+      const header = this.dom.routeSheetHeader;
+      if (!sheet) return;
+
+      // 하단 시트 영역의 모든 터치/포인터/휠 이벤트가 뒤쪽 실내 도면으로 전파되지 않도록 완전 차단
+      ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'touchstart', 'touchmove', 'touchend', 'wheel'].forEach(
+        (evtName) => {
+          sheet.addEventListener(
+            evtName,
+            (e) => {
+              e.stopPropagation();
+            },
+            { passive: true }
+          );
+        }
+      );
+
+      const dragTargets = [handle, header].filter(Boolean);
+
+      const onDragStart = (e) => {
+        if (e.target && e.target.closest('button')) return;
+        e.stopPropagation();
+
+        const maxOffset = this.getRouteSheetCollapseOffset();
+        const baseOffset = this.isRouteSheetCollapsed ? maxOffset : 0;
+
+        this._routeSheetDrag = {
+          pointerId: e.pointerId,
+          startY: e.clientY,
+          currentY: baseOffset,
+          baseOffset,
+          maxOffset,
+          moved: false,
+          targetEl: e.currentTarget,
+        };
+
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch (err) {}
+      };
+
+      const onDragMove = (e) => {
+        const drag = this._routeSheetDrag;
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        e.stopPropagation();
+
+        const dy = e.clientY - drag.startY;
+        if (!drag.moved && Math.abs(dy) >= 6) {
+          drag.moved = true;
+          sheet.classList.add('is-dragging');
+        }
+        if (drag.moved) {
+          const nextY = Math.max(0, Math.min(drag.maxOffset, drag.baseOffset + dy));
+          drag.currentY = nextY;
+          sheet.style.transform = `translateY(${nextY.toFixed(1)}px)`;
+        }
+      };
+
+      const onDragEnd = (e) => {
+        const drag = this._routeSheetDrag;
+        if (!drag || drag.pointerId !== e.pointerId) return;
+        e.stopPropagation();
+
+        this._routeSheetDrag = null;
+        this._lastSheetPointerToggleAt = Date.now();
+        sheet.classList.remove('is-dragging');
+
+        try {
+          if (drag.targetEl && drag.targetEl.hasPointerCapture && drag.targetEl.hasPointerCapture(e.pointerId)) {
+            drag.targetEl.releasePointerCapture(e.pointerId);
+          }
+        } catch (err) {}
+
+        if (!drag.moved) {
+          // 단순 탭: 접기 ↔ 펼치기 토글
+          this.setRouteSheetCollapsed(!this.isRouteSheetCollapsed);
+          return;
+        }
+
+        const dy = e.clientY - drag.startY;
+        const threshold = Math.min(32, Math.max(20, drag.maxOffset * 0.22));
+        if (!this.isRouteSheetCollapsed) {
+          const shouldCollapse = dy > threshold || drag.currentY > drag.maxOffset * 0.4;
+          this.setRouteSheetCollapsed(shouldCollapse);
+        } else {
+          const shouldExpand = dy < -threshold || drag.currentY < drag.maxOffset * 0.6;
+          this.setRouteSheetCollapsed(!shouldExpand);
+        }
+      };
+
+      dragTargets.forEach((el) => {
+        el.addEventListener('pointerdown', onDragStart);
+        el.addEventListener('pointermove', onDragMove);
+        el.addEventListener('pointerup', onDragEnd);
+        el.addEventListener('pointercancel', onDragEnd);
+        el.addEventListener('click', (e) => {
+          if (e.target && e.target.closest('button')) return;
+          e.stopPropagation();
+          if (Date.now() - (this._lastSheetPointerToggleAt || 0) < 350) return;
+          this.setRouteSheetCollapsed(!this.isRouteSheetCollapsed);
+        });
+        el.addEventListener(
+          'touchmove',
+          (e) => {
+            if (this._routeSheetDrag) {
+              e.preventDefault();
+            }
+            e.stopPropagation();
+          },
+          { passive: false }
+        );
+      });
+
+      if (handle) {
+        handle.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            this.setRouteSheetCollapsed(!this.isRouteSheetCollapsed);
+          }
+        });
       }
 
-      this.initZoomPanGestures();
+      global.addEventListener('resize', () => {
+        if (this.isOpen && this.isRouteSheetCollapsed && this.dom.routeControlBar && !this.dom.routeControlBar.classList.contains('hidden')) {
+          this.setRouteSheetCollapsed(true, { immediate: true });
+        }
+      });
+    }
+
+    getRouteSheetCollapseOffset() {
+      const sheet = this.dom.routeControlBar;
+      const body = this.dom.routeSheetBody;
+      if (!sheet || !body) return 110;
+      const bodyHeight = body.offsetHeight || 0;
+      if (bodyHeight > 0) {
+        return Math.max(44, bodyHeight + 10);
+      }
+      return Math.max(44, sheet.offsetHeight - 58);
+    }
+
+    setRouteSheetCollapsed(collapsed, options = {}) {
+      const sheet = this.dom.routeControlBar;
+      if (!sheet) return;
+
+      this.isRouteSheetCollapsed = Boolean(collapsed);
+      sheet.classList.toggle('is-collapsed', this.isRouteSheetCollapsed);
+
+      if (this.dom.routeSheetHandle) {
+        this.dom.routeSheetHandle.setAttribute('aria-expanded', String(!this.isRouteSheetCollapsed));
+      }
+
+      if (options.immediate) {
+        sheet.classList.add('is-dragging');
+      }
+
+      const targetY = this.isRouteSheetCollapsed ? this.getRouteSheetCollapseOffset() : 0;
+      sheet.style.transform = `translateY(${targetY.toFixed(1)}px)`;
+
+      if (options.immediate) {
+        void sheet.offsetHeight;
+        sheet.classList.remove('is-dragging');
+      }
     }
 
     initZoomPanGestures() {
@@ -1597,7 +1760,7 @@
       } else if (!this.startId && this.endId) {
         const sec = this.curData ? global.SuwonBuildingMap.findSector(this.curData, this.endId) : null;
         const lbl = sec ? `[${sec.floor} ${this.formatSectorLabel(sec)}]` : '도착지';
-        this.dom.guideHintText.textContent = `🏁 ${lbl} 도착 · 출발할 호실을 지도에서 선택하거나 [📡 실내 GPS (실험)]을 켜세요.`;
+        this.dom.guideHintText.textContent = `🏁 ${lbl} 도착 · 출발할 호실을 지도에서 선택하거나 [📡 실내 GPS]을 켜세요.`;
       }
       this.dom.guideHintBanner.classList.remove('hidden');
     }
@@ -1717,8 +1880,19 @@
 
       if (!hasRoute) {
         this.dom.routeControlBar.classList.add('hidden');
+        this.dom.routeControlBar.classList.remove('is-collapsed', 'is-dragging');
+        this.dom.routeControlBar.style.transform = '';
+        this.isRouteSheetCollapsed = false;
+        this._lastRouteKey = null;
         if (this.dom.floorTransitionBar) this.dom.floorTransitionBar.classList.add('hidden');
         return;
+      }
+
+      const routeKey = `${this.curData ? this.curData.buildingId : ''}:${this.startId}->${this.endId}`;
+      const isNewRoute = routeKey !== this._lastRouteKey;
+      this._lastRouteKey = routeKey;
+      if (isNewRoute) {
+        this.isRouteSheetCollapsed = false;
       }
 
       this.dom.routeControlBar.classList.remove('hidden');
@@ -1791,6 +1965,7 @@
       }
 
       this.renderRouteFloorChips({ ok: true, floors: routeFloors });
+      this.setRouteSheetCollapsed(this.isRouteSheetCollapsed, { immediate: true });
     }
 
     renderRouteFloorChips(route) {
@@ -2380,7 +2555,7 @@
       this.dom.gpsLocateBtn.setAttribute('aria-pressed', String(Boolean(this.liveGpsEnabled)));
       this.dom.gpsLocateBtn.textContent = this.liveGpsEnabled
         ? '📡 실내 GPS ON'
-        : '📡 실내 GPS (실험)';
+        : '📡 실내 GPS';
     }
 
     toggleExperimentalIndoorGps() {
@@ -2396,12 +2571,12 @@
         this.hidePmConfirmBanner();
         const svgEl = this.dom.svgHost ? this.dom.svgHost.querySelector('svg') : null;
         if (svgEl) this.drawLiveGpsOverlayOnSvg(svgEl);
-        this.notify('📡 실내 GPS (실험) 추적을 껐습니다.');
+        this.notify('📡 실내 GPS 추적을 껐습니다.');
         return;
       }
 
-      // 실험 기능 ON: 기존 실내 GPS 판별 + 2단계 오차 보정 실행
-      this.notify('📡 실내 GPS (실험) 기능을 켰습니다. 현재 층 기준 대략 위치를 탐색합니다.');
+      // 실내 GPS ON: 기존 실내 GPS 판별 + 2단계 오차 보정 실행
+      this.notify('📡 실내 GPS를 켰습니다. 현재 층 기준 대략 위치를 탐색합니다.');
       if (this.isUsingSharedEngine()) {
         const rawGps = this.nav.getLatestGpsSample();
         if (rawGps && Number.isFinite(rawGps.lat)) {

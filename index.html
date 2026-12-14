@@ -502,8 +502,8 @@
           <div id="pmStatusText" class="pm-status-text">도면 로딩 중...</div>
           <div class="pm-options-row">
             <button type="button" id="pmGpsLocateBtn" class="pm-gps-locate-btn" aria-pressed="false"
-              title="실험 기능: 스마트폰 실시간 GPS로 대략적인 실내 위치를 표시합니다 (기본 OFF)">
-              📡 실내 GPS (실험)
+              title="스마트폰 실시간 GPS로 대략적인 실내 위치를 표시합니다">
+              📡 실내 GPS
             </button>
             <label class="pm-check-label">
               <input type="checkbox" id="pmChkLabels" checked />
@@ -516,69 +516,70 @@
           </div>
         </div>
 
-        <div id="pmCanvasWrap" class="pm-canvas-wrap">
-          <div id="pmSvgStage" class="pm-svg-stage">
-            <div id="pmSvgHost" class="pm-svg-host"></div>
-          </div>
-
-          <div id="pmLoadingState" class="pm-loading-state hidden">
-            <div class="gps-spinner" aria-hidden="true"></div>
-            <span>도식화 실내지도를 불러오는 중...</span>
-          </div>
-
-          <!-- 호실 클릭 시 해당 위치에 뜨는 [🚩 출발] / [🏁 도착] 선택 말풍선 팝오버 -->
-          <div id="pmSectorPopover" class="pm-sector-popover hidden" role="dialog" aria-label="호실 출발·도착 선택">
-            <div class="pm-pop-head">
-              <strong id="pmPopoverTitle" class="pm-pop-title">[3F] 301호</strong>
-              <button type="button" id="pmPopoverCloseBtn" class="pm-pop-close" aria-label="닫기">✕</button>
+        <div class="pm-canvas-stage-wrap">
+          <div id="pmCanvasWrap" class="pm-canvas-wrap">
+            <div id="pmSvgStage" class="pm-svg-stage">
+              <div id="pmSvgHost" class="pm-svg-host"></div>
             </div>
-            <div class="pm-pop-actions">
-              <button type="button" id="pmPopoverSetStartBtn" class="pm-pop-btn start">🚩 출발</button>
-              <button type="button" id="pmPopoverSetEndBtn" class="pm-pop-btn end">🏁 도착</button>
+
+            <div id="pmLoadingState" class="pm-loading-state hidden">
+              <div class="gps-spinner" aria-hidden="true"></div>
+              <span>도식화 실내지도를 불러오는 중...</span>
+            </div>
+
+            <!-- 호실 클릭 시 해당 위치에 뜨는 [🚩 출발] / [🏁 도착] 선택 말풍선 팝오버 -->
+            <div id="pmSectorPopover" class="pm-sector-popover hidden" role="dialog" aria-label="호실 출발·도착 선택">
+              <div class="pm-pop-head">
+                <strong id="pmPopoverTitle" class="pm-pop-title">[3F] 301호</strong>
+                <button type="button" id="pmPopoverCloseBtn" class="pm-pop-close" aria-label="닫기">✕</button>
+              </div>
+              <div class="pm-pop-actions">
+                <button type="button" id="pmPopoverSetStartBtn" class="pm-pop-btn start">🚩 출발</button>
+                <button type="button" id="pmPopoverSetEndBtn" class="pm-pop-btn end">🏁 도착</button>
+              </div>
+            </div>
+
+            <!-- 시뮬레이션 층간 이동(엘리베이터/계단) 도착 시 나타나는 확인 바 -->
+            <div id="pmFloorTransitionBar" class="pm-floor-transition-bar hidden" role="status" aria-live="assertive">
+              <span id="pmFloorTransitionMsg" class="pm-ft-msg">엘리베이터를 타고 이동하세요.</span>
+              <button type="button" id="pmFloorTransitionConfirmBtn" class="pm-ft-btn">이동 완료</button>
             </div>
           </div>
 
-          <!-- 시뮬레이션 층간 이동(엘리베이터/계단) 도착 시 나타나는 확인 바 -->
-          <div id="pmFloorTransitionBar" class="pm-floor-transition-bar hidden" role="status" aria-live="assertive">
-            <span id="pmFloorTransitionMsg" class="pm-ft-msg">엘리베이터를 타고 이동하세요.</span>
-            <button type="button" id="pmFloorTransitionConfirmBtn" class="pm-ft-btn">이동 완료</button>
-          </div>
+          <!-- 7. 경로 생성 시 노출되는 슬라이드 바텀 시트 (드래그/탭 접기·펼치기) -->
+          <div id="pmRouteControlBar" class="pm-route-control-bar pm-route-sheet hidden" aria-label="실내 경로 옵션 및 시뮬레이션">
+            <div id="pmRouteSheetHandle" class="pm-rcb-handle-area" role="button" tabindex="0"
+              aria-expanded="true" aria-label="경로 패널 접기 또는 펼치기">
+              <span class="pm-rcb-handle-pill" aria-hidden="true"></span>
+            </div>
 
-          <!-- 줌/리셋 플로팅 컨트롤 -->
-          <div class="pm-zoom-controls" role="group" aria-label="도면 확대/축소">
-            <button type="button" id="pmZoomInBtn" class="pm-zoom-btn" title="확대">+</button>
-            <button type="button" id="pmZoomOutBtn" class="pm-zoom-btn" title="축소">−</button>
-            <button type="button" id="pmZoomResetBtn" class="pm-zoom-btn" title="화면 맞춤">⟲</button>
-          </div>
-        </div>
-
-        <!-- 7. 경로 생성 시에만 노출되는 컴팩트 컨트롤 바 ([계단 vs 엘리베이터] + [▶ 이동 시뮬레이션]) -->
-        <div id="pmRouteControlBar" class="pm-route-control-bar hidden" aria-label="실내 경로 옵션 및 시뮬레이션">
-          <div class="pm-rcb-top">
-            <div class="pm-rcb-summary-col">
+            <div id="pmRouteSheetHeader" class="pm-rcb-top">
               <strong id="pmRouteSummaryText" class="pm-rcb-title">3F 301호 → 2F 203호</strong>
-              <span id="pmRouteMetricText" class="pm-rcb-meta">약 2분 · 95m</span>
+              <div id="pmRouteFloorChips" class="pm-route-floor-chips"></div>
+              <button type="button" id="pmClearRouteBtn" class="pm-rcb-clear" title="경로 초기화" aria-label="경로 초기화">✕</button>
             </div>
-            <div id="pmRouteFloorChips" class="pm-route-floor-chips"></div>
-            <button type="button" id="pmClearRouteBtn" class="pm-rcb-clear" title="경로 초기화" aria-label="경로 초기화">✕</button>
-          </div>
 
-          <!-- 층간 이동 시 표시되는 [🪜 계단 경로] / [🛗 엘리베이터 경로] 스위치 (같은 층 이동 시 자동 숨김) -->
-          <div id="pmTransitSwitchRow" class="pm-transit-switch-row" role="tablist" aria-label="층간 이동 수단 선택">
-            <button type="button" id="pmModeStairsBtn" class="pm-transit-btn" data-mode="stairs" role="tab" aria-selected="false">
-              <span>🪜 계단 경로</span>
-              <strong id="pmModeStairsEta" class="pm-transit-eta">2분</strong>
-            </button>
-            <button type="button" id="pmModeElevatorBtn" class="pm-transit-btn active" data-mode="elevator" role="tab" aria-selected="true">
-              <span>🛗 엘리베이터 경로</span>
-              <strong id="pmModeElevatorEta" class="pm-transit-eta">3분</strong>
-            </button>
-          </div>
+            <div id="pmRouteSheetBody" class="pm-rcb-body">
+              <span id="pmRouteMetricText" class="pm-rcb-meta">약 2분 · 95m</span>
 
-          <!-- 이동 시뮬레이션 버튼 (전 건물 23개동 지원) -->
-          <button type="button" id="pmSimToggleBtn" class="pm-rcb-sim-btn">
-            ▶ 이동 시뮬레이션
-          </button>
+              <!-- 층간 이동 시 표시되는 [🪜 계단 경로] / [🛗 엘리베이터 경로] 스위치 (같은 층 이동 시 자동 숨김) -->
+              <div id="pmTransitSwitchRow" class="pm-transit-switch-row" role="tablist" aria-label="층간 이동 수단 선택">
+                <button type="button" id="pmModeStairsBtn" class="pm-transit-btn" data-mode="stairs" role="tab" aria-selected="false">
+                  <span>🪜 계단 경로</span>
+                  <strong id="pmModeStairsEta" class="pm-transit-eta">2분</strong>
+                </button>
+                <button type="button" id="pmModeElevatorBtn" class="pm-transit-btn active" data-mode="elevator" role="tab" aria-selected="true">
+                  <span>🛗 엘리베이터 경로</span>
+                  <strong id="pmModeElevatorEta" class="pm-transit-eta">3분</strong>
+                </button>
+              </div>
+
+              <!-- 이동 시뮬레이션 버튼 (전 건물 23개동 지원) -->
+              <button type="button" id="pmSimToggleBtn" class="pm-rcb-sim-btn">
+                ▶ 이동 시뮬레이션
+              </button>
+            </div>
+          </div>
         </div>
 
         <!-- 하단 범례 바 -->
