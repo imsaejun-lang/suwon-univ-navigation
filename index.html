@@ -70,7 +70,8 @@
       <div id="searchQuickBar" class="search-quick-bar" aria-label="최근 검색 및 저장 장소 바로가기">
         <div id="searchQuickChips" class="search-quick-chips"></div>
         <span class="search-quick-divider" aria-hidden="true"></span>
-        <button type="button" id="searchSavedToggleBtn" class="search-saved-toggle-btn" aria-pressed="false" title="저장한 건물·강의실 목록 보기">
+        <button type="button" id="searchSavedToggleBtn" class="search-saved-toggle-btn" aria-pressed="false"
+          title="저장한 건물·강의실 목록 보기">
           <span class="saved-star-icon" aria-hidden="true">★</span>
           <span>저장</span>
           <span id="searchSavedCount" class="search-saved-count">0</span>
@@ -159,8 +160,7 @@
     </button>
 
     <!-- 4. [가상 이동 시뮬레이션] 플로팅 테스트 버튼 -->
-    <button type="button" id="floatingSimBtn" class="sim-floating-pill"
-      title="시뮬레이션 모드 켜기/끄기 (가상 출발지 지정 및 모의 주행 테스트)">
+    <button type="button" id="floatingSimBtn" class="sim-floating-pill" title="시뮬레이션 모드 켜기/끄기 (가상 출발지 지정 및 모의 주행 테스트)">
       <span class="sim-pulse-dot"></span>
       <span id="floatingSimIconWrap" class="icon-slot"><i data-lucide="play-circle"></i></span>
       <span id="floatingSimLabel">시뮬레이션</span>
@@ -189,8 +189,8 @@
       <div class="mini-bar-top-row">
         <div class="mini-bar-left" id="miniBarClickExpandArea">
           <strong id="miniBarTitle" class="mini-bar-dest-title">미래혁신관 308호</strong>
-          <span id="miniBarMetrics" class="mini-bar-metrics-inline">(약 <b id="miniBarTime" class="snap1-time">8분</b> · <b
-              id="miniBarDist" class="snap1-dist">520m</b>)</span>
+          <span id="miniBarMetrics" class="mini-bar-metrics-inline">(약 <b id="miniBarTime" class="snap1-time">8분</b> ·
+            <b id="miniBarDist" class="snap1-dist">520m</b>)</span>
           <span id="miniBarEta" class="snap1-eta-text sr-only">도착 예정</span>
         </div>
         <div class="mini-bar-actions">
@@ -263,18 +263,14 @@
       <!-- UI 예시 02의 핵심 듀얼 버튼: [실내 보기] & [길안내 시작] -->
       <div class="building-dual-actions">
         <button type="button" id="openFloorPlanBtn" class="btn-indoor-view">
-          <i data-lucide="camera"></i>
-          <span>실내 보기</span>
+          <i data-lucide="map"></i>
+          <span>실내 지도 보기</span>
         </button>
         <button type="button" id="goRouteViewBtn" class="btn-find-route" title="현재 내 GPS 위치에서 목적지까지 실시간 길안내를 시작합니다">
           <i data-lucide="navigation"></i>
           <span id="goRouteViewBtnText">길안내 시작</span>
         </button>
       </div>
-      <button type="button" id="openPanelMapQuickBtn" class="btn-panel-indoor-entry hidden" title="기존 도면과 동일한 GPS·길찾기 엔진으로 전 건물(23개동) 도식화 SVG 실내지도 열기">
-        <span class="pm-sparkle">🗺️</span>
-        <span>도식화 실내지도 바로 보기</span>
-      </button>
     </div>
 
     <!-- [State 03] 길찾기 및 실시간/시뮬레이션 내비게이션 뷰 (간소화 개편) -->
@@ -305,7 +301,8 @@
         <div class="test-origin-chips-bar hidden" id="testOriginChipsBar">
           <span class="test-origin-bar-label">🚩 테스트 출발:</span>
           <button type="button" class="test-origin-btn" data-origin-id="main_gate" title="정문 주출입구에서 출발">🚪 정문</button>
-          <button type="button" class="test-origin-btn" data-origin-id="back_gate" title="제4공학관·고시길 후문에서 출발">🚪 후문</button>
+          <button type="button" class="test-origin-btn" data-origin-id="back_gate" title="제4공학관·고시길 후문에서 출발">🚪
+            후문</button>
           <button type="button" class="test-origin-btn" data-origin-id="west_gate_cu"
             title="글로벌경상관 CU 쪽문(서측 외부)에서 출발">🏪 경상관 CU 쪽문</button>
           <button type="button" id="pickOriginOnMapBtn" class="test-origin-btn pick-map-origin-btn"
@@ -429,425 +426,173 @@
   </section>
 
   <!-- =======================================================================
-       [Step 2 핵심] 2D 건물 실내 도면 모드 & 다층 강의실 길안내 캔버스 (IT대학)
-       ======================================================================= -->
-  <section id="indoorMapModeContainer" class="indoor-mode-container hidden" aria-label="IT대학 2D 실내 도면 및 강의실 길안내">
-    <!-- 1. 상단 실내 내비게이션 헤더 + 다중 출입구(층수 자동 구별) 선택 바 -->
-    <div class="indoor-top-header">
-      <div class="indoor-header-main-row">
-        <button type="button" id="indoorBackToOutdoorBtn" class="indoor-back-btn" title="야외 캠퍼스 지도로 돌아가기">
-          <i data-lucide="arrow-left"></i>
-          <span>야외 지도</span>
-        </button>
-
-        <div class="indoor-title-box">
-          <span class="indoor-mode-badge" id="indoorModeBadge">STEP 2 · 2D 실내 내비게이션</span>
-          <h2 id="indoorHeaderBuildingTitle" class="indoor-building-title">IT대학 실내 길안내</h2>
-        </div>
-
-        <!-- [요구사항 3] 실내 출발 호실 보정 셀렉트 & 목적지 호실 셀렉트 래퍼 -->
-        <div class="indoor-room-selectors-group">
-          <div id="indoorOriginRoomWrap" class="indoor-room-selector-wrap origin-wrap">
-            <span class="room-selector-prefix">출발</span>
-            <label for="indoorOriginRoomSelect" class="sr-only">현재 출발 호실 선택</label>
-            <select id="indoorOriginRoomSelect" class="indoor-room-select indoor-origin-select" title="출발 호실 변경 (GPS 오차 보정)"></select>
-          </div>
-
-          <div id="indoorRoomSelectorDivider" class="indoor-room-selector-divider">➔</div>
-
-          <div class="indoor-room-selector-wrap dest-wrap">
-            <span class="room-selector-prefix">도착</span>
-            <label for="indoorTargetRoomSelect" class="sr-only">목적지 강의실 선택</label>
-            <select id="indoorTargetRoomSelect" class="indoor-room-select" title="목적지 강의실 호수 선택"></select>
-          </div>
-        </div>
-
-        <!-- [도식화 지도 ↔ 원본 도면 지도 전환 토글] 동일한 길안내·GPS·시뮬레이션 상태를 유지하며 즉시 전환 -->
-        <button type="button" id="indoorSwitchToPanelMapBtn" class="indoor-proto-toggle-btn" title="현재 경로와 실시간 위치·시뮬레이션을 그대로 유지하며 도식화 실내지도로 전환합니다">
-          <span>🗺️ 도식화 지도</span>
-        </button>
-
-        <button type="button" id="indoorOpenOriginalPdfBtn" class="indoor-pdf-btn" title="업로드된 원본 건축 평면도 PDF 열기">
-          <i data-lucide="file-text"></i>
-          <span>원본 도면</span>
-        </button>
-
-        <!-- [요구사항 3] 실내 위치 미세조정 드래그 모드 토글 버튼 -->
-        <button type="button" id="indoorToggleNodeEditorBtn" class="indoor-editor-toggle-btn" title="강의실 위치를 도면에 맞게 마우스/터치로 드래그하여 미세조정">
-          <i data-lucide="ruler"></i>
-          <span>📐 위치 맞춤</span>
-        </button>
-      </div>
-
-      <!-- [요구사항 3] 실내 위치 미세조정 드래그 보정 툴바 -->
-      <div id="indoorNodeEditorBar" class="indoor-node-editor-bar hidden">
-        <div class="editor-bar-info">
-          <span class="editor-mode-badge">📐 강의실 위치 맞춤 모드 ON</span>
-          <span id="indoorEditorStatusText" class="editor-status-text">호실 마커나 복도 점을 마우스/손가락으로 드래그해 도면 방 칸에 맞추세요.</span>
-        </div>
-        <div class="editor-bar-actions">
-          <button type="button" id="indoorSaveCustomNodesBtn" class="btn-editor-action save" title="수정된 좌표를 저장하고 클립보드로 복사">
-            <i data-lucide="save"></i>
-            <span>💾 위치 저장</span>
-          </button>
-          <button type="button" id="indoorResetCustomNodesBtn" class="btn-editor-action reset" title="기본 도면 좌표로 초기화">
-            <i data-lucide="rotate-ccw"></i>
-            <span>초기화</span>
-          </button>
-          <button type="button" id="indoorCloseNodeEditorBtn" class="btn-editor-action close" title="위치 맞춤 모드 종료">
-            <span>완료</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 2. 중앙 2D 실내 평면도 인터랙티브 캔버스 뷰포트 -->
-    <div id="indoorCanvasViewport" class="indoor-canvas-viewport">
-      <!-- 좌측 상단 현재 보고 있는 층 안내 배지 + 범례 -->
-      <div class="indoor-canvas-top-left">
-        <div class="current-floor-pill">
-          <span id="indoorCurrentFloorBadge" class="cf-badge">1F</span>
-          <span id="indoorCurrentFloorTitle" class="cf-title">1층 (100호대 · 정문/광장 주출입구 진입층)</span>
-        </div>
-        <div class="indoor-route-legend">
-          <span class="legend-item"><i class="legend-line elv"></i>🛗 엘리베이터 루트 (파란 화살표)</span>
-          <span class="legend-item"><i class="legend-line stair"></i>🪜 계단 루트 (초록 화살표)</span>
-        </div>
-      </div>
-
-      <!-- 2D 평면도 이미지 + SVG 듀얼 애니메이션 화살표 경로 + 고대비 라벨 배지 스테이지 -->
-      <div id="indoorCanvasStage" class="indoor-canvas-stage">
-        <div id="indoorBlueprintFrame" class="indoor-blueprint-frame">
-          <img id="indoorFloorPlanImg" src="assets/floorplans/it_floor_1f.png" alt="IT대학 층별 2D 실내 평면도"
-            class="indoor-floorplan-img" draggable="false" />
-
-          <!-- 복도 경로 애니메이션 화살표 SVG 오버레이 (0~100% 상대 좌표계) -->
-          <svg id="indoorRouteSvg" class="indoor-route-svg" viewBox="0 0 100 100" preserveAspectRatio="none"
-            aria-hidden="true"></svg>
-
-          <!-- 강의실 호수 / 엘리베이터 / 계단 / 화장실 / 출입구 고대비 라벨 배지 오버레이 -->
-          <div id="indoorBadgesOverlay" class="indoor-badges-overlay"></div>
-
-          <!-- [요구사항 3] 강의실 및 복도 노드 드래그 편집 오버레이 (위치 맞춤 모드 시 활성화) -->
-          <div id="indoorNodeEditorOverlay" class="indoor-node-editor-overlay hidden"></div>
-
-          <!-- 실내 이동 시뮬레이션 내 위치 마커 -->
-          <div id="indoorUserMarker" class="indoor-user-marker hidden">
-            <div class="indoor-user-pulse"></div>
-            <div class="indoor-user-core">내 위치</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. 우측 네이버 지도 실내지도 스타일 층수 선택 버튼 (5F, 4F, 3F, 2F, 1F) + 줌/회전 컨트롤 -->
-      <aside class="indoor-right-controls" aria-label="실내 층수 선택 및 확대 축소·회전">
-        <div class="naver-floor-selector-card">
-          <span class="floor-selector-caption">층 선택</span>
-          <div id="indoorRightFloorSelector" class="naver-floor-btn-group" role="group" aria-label="건물 층 선택"></div>
-        </div>
-
-        <div class="indoor-zoom-card">
-          <button type="button" id="indoorZoomInBtn" class="indoor-zoom-btn" title="도면 확대" aria-label="도면 확대">+</button>
-          <button type="button" id="indoorZoomOutBtn" class="indoor-zoom-btn" title="도면 축소"
-            aria-label="도면 축소">&minus;</button>
-          <button type="button" id="indoorRotateLeftBtn" class="indoor-zoom-btn"
-            title="실내 도면 반시계 방향 회전 (-30° / 두 손가락 회전 가능)" aria-label="도면 반시계 회전">↺</button>
-          <button type="button" id="indoorRotateRightBtn" class="indoor-zoom-btn"
-            title="실내 도면 시계 방향 회전 (+30° / 두 손가락 회전 가능)" aria-label="도면 시계 회전">↻</button>
-          <button type="button" id="indoorZoomResetBtn" class="indoor-zoom-btn reset" title="도면 화면 맞춤 및 회전 초기화"
-            aria-label="화면 맞춤">맞춤</button>
-        </div>
-      </aside>
-
-      <!-- 4. 계단/엘리베이터 노드 도달 시 뜨는 [2층 이동 완료] 팝업 모달 -->
-      <div id="indoorFloorTransitionPopup" class="indoor-transition-popup hidden" role="dialog" aria-live="assertive">
-        <div class="transition-popup-card">
-          <div class="transition-popup-header">
-            <span id="indoorTransitionPopupIcon" class="transition-popup-icon">🛗</span>
-            <div>
-              <span class="transition-step-tag">층간 수직 통로 도착 · 음성 안내(TTS)</span>
-              <h3 id="indoorTransitionPopupTitle" class="transition-popup-title">엘리베이터를 타고 2층으로 이동하세요.</h3>
-            </div>
-          </div>
-          <p id="indoorTransitionPopupDesc" class="transition-popup-desc">
-            동측 엘리베이터에 도착했습니다. 2층으로 이동한 뒤 아래 버튼을 누르면 2층 도면으로 스무스하게 전환되며 203호까지 남은 화살표를 보여줍니다.
-          </p>
-          <button type="button" id="indoorConfirmFloorTransitionBtn" class="btn-confirm-floor-move">
-            <i data-lucide="arrow-up-circle"></i>
-            <span id="indoorConfirmFloorTransitionText">2층 이동 완료</span>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- 5. 하단 바텀 시트 (간소화 1줄 2열 핵심 버튼 + 안내 종료) -->
-    <div class="indoor-bottom-sheet">
-      <!-- 실내 액션 버튼 그룹: 1줄 2열 ([실내 이동 시뮬레이션] | [엘리베이터/계단 단일 토글]) + 하단 [안내 종료] -->
-      <div class="indoor-sheet-actions">
-        <button type="button" id="indoorStartSimBtn" class="btn-indoor-primary-sim">
-          <i data-lucide="navigation"></i>
-          <span id="indoorStartSimText">실내 이동 시뮬레이션</span>
-        </button>
-
-        <button type="button" id="indoorRouteModeToggleBtn" class="btn-indoor-route-toggle mode-elevator"
-          title="클릭 시 엘리베이터 경로 ↔ 계단 경로를 즉시 전환합니다" aria-pressed="false">
-          <span id="indoorRouteModeToggleIcon" class="route-toggle-emoji" aria-hidden="true">🛗</span>
-          <span id="indoorRouteModeToggleText" class="route-toggle-label">엘리베이터 경로 (예상 3분)</span>
-        </button>
-
-        <button type="button" id="indoorCancelNavBtn" class="btn-indoor-outdoor-link indoor-cancel-btn"
-          title="실내 길안내를 즉시 종료하고 초기 화면으로 돌아갑니다">
-          <i data-lucide="x-circle"></i>
-          <span>안내 종료</span>
-        </button>
-      </div>
-    </div>
-  </section>
-
-  <!-- =======================================================================
-       [전 건물 23개동 통합] 도식화 SVG 실내지도 & 복도 전용 다층 길찾기 오버레이
-       (IT대학은 기존 원본 도면 IndoorNavigator 단일 엔진 100% 공유 / 전 건물 23개동 지원)
+       [단일 실내 내비게이션] 전 건물(23개동) 도식화 실내지도 · 통합 검색 · 호실 선택
        ======================================================================= -->
   <section id="panelMapOverlay" class="pm-overlay hidden" role="dialog" aria-modal="true"
-    aria-label="수원대학교 전 건물 도식화 실내지도">
-    <div class="pm-shell">
-      <!-- 1. 상단 헤더: 뒤로가기 + 23개 건물 선택 드롭다운 + 원본 도면 지도 전환 / 이 건물 길찾기 -->
-      <header class="pm-header">
-        <div class="pm-header-left">
-          <button type="button" id="pmBackBtn" class="pm-back-btn" aria-label="야외 지도로 돌아가기">
-            <span aria-hidden="true">←</span>
-            <span>야외 지도</span>
-          </button>
-          <div class="pm-bldg-select-wrap">
-            <label for="pmBuildingSelect" class="sr-only">건물 선택</label>
-            <select id="pmBuildingSelect" class="pm-building-select" title="수원대학교 23개 건물 선택"></select>
-          </div>
-        </div>
-        <div class="pm-header-right">
-          <button type="button" id="pmItLegacyBtn" class="pm-chip-action hidden" title="현재 경로와 실시간 위치·시뮬레이션을 그대로 유지하며 원본 도면 실내지도로 전환">
-            <span>원본 도면 지도</span>
-          </button>
-          <button type="button" id="pmOutdoorRouteBtn" class="pm-chip-action primary" title="현재 보고 있는 건물로 야외 길찾기 시작">
-            <span>이 건물 길찾기</span>
-          </button>
+    aria-label="수원대학교 도식화 실내지도">
+    <div class="pm-shell pm-unified-shell">
+      <!-- 1. 상단 헤더: 뒤로가기 + 캠퍼스 전체 통합 검색창 (현재 건물 호실 + 타 건물/호실 전체 검색) -->
+      <header class="pm-header pm-search-header">
+        <button type="button" id="pmBackBtn" class="pm-back-btn pm-back-icon-only" title="야외 지도로 돌아가기"
+          aria-label="야외 지도로 돌아가기">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+        </button>
+
+        <div class="pm-unified-search-box" id="pmSearchBox">
+          <span class="pm-search-icon" aria-hidden="true">🔍</span>
+          <input type="search" id="pmSearchInput" class="pm-unified-search-input"
+            placeholder="건물 · 강의실 통합 검색 (예: 301호, 경상관 205호)" autocomplete="off"
+            aria-label="캠퍼스 전체 건물 및 강의실 통합 검색" />
+          <button type="button" id="pmSearchClearBtn" class="pm-search-clear-btn hidden" aria-label="검색어 지우기">✕</button>
+
+          <!-- 통합 검색 자동완성 결과 드롭다운 -->
+          <div id="pmSearchDropdown" class="pm-search-dropdown hidden" role="listbox" aria-label="통합 검색 결과"></div>
         </div>
       </header>
 
-      <!-- 2. 메인 바디 (데스크톱: 좌측 패널 + 우측 SVG / 모바일: 상단 경로바 + 중앙 SVG + 하단 드로어) -->
-      <div class="pm-body">
-        <!-- 좌측/상단 제어 사이드바 -->
-        <aside class="pm-sidebar">
-          <!-- 층 선택 바 -->
-          <div class="pm-card pm-floor-card">
-            <div class="pm-card-head">
-              <span class="pm-card-title">층 선택</span>
-              <span id="pmFloorSummary" class="pm-floor-summary">로딩 중...</span>
-            </div>
-            <div id="pmFloorPills" class="pm-floor-pills" role="tablist" aria-label="건물 층 선택"></div>
-          </div>
-
-          <!-- 복도 전용 다층 경로 탐색 카드 -->
-          <div class="pm-card pm-route-card">
-            <div class="pm-card-head">
-              <span class="pm-card-title">복도 전용 길찾기</span>
-              <button type="button" id="pmRoutePanelToggleBtn" class="pm-mini-toggle" aria-expanded="true">접기/펼치기</button>
-            </div>
-            <div id="pmRoutePanel" class="pm-route-panel">
-              <div class="pm-route-selects">
-                <select id="pmStartSelect" class="pm-select" aria-label="출발 공간 선택"></select>
-                <button type="button" id="pmSwapBtn" class="pm-swap-btn" title="출발·도착 바꾸기" aria-label="출발·도착 바꾸기">⇄</button>
-                <select id="pmEndSelect" class="pm-select" aria-label="도착 공간 선택"></select>
-              </div>
-              <div class="pm-mode-row" role="group" aria-label="층간 이동 수단">
-                <button type="button" class="pm-mode-btn active" data-mode="any">자동(계단+ELV)</button>
-                <button type="button" class="pm-mode-btn" data-mode="stairs">계단 우선</button>
-                <button type="button" class="pm-mode-btn" data-mode="elevator">엘리베이터</button>
-              </div>
-              <div class="pm-route-actions">
-                <button type="button" id="pmRouteBtn" class="pm-btn-primary">경로 탐색</button>
-                <button type="button" id="pmSimToggleBtn" class="pm-sim-btn hidden" title="기존 도면과 동일한 실내 이동 시뮬레이션 시작/중지">▶ 길안내 시작</button>
-                <button type="button" id="pmClearBtn" class="pm-btn-secondary">초기화</button>
-              </div>
-              <div id="pmRouteLog" class="pm-route-log">도면의 강의실/공간을 차례로 클릭하면 단독 색칠 및 복도 전용 다층 경로가 즉시 그려집니다.</div>
-              <div id="pmRouteFloorChips" class="pm-route-floor-chips"></div>
-            </div>
-          </div>
-
-          <!-- 공간 검색 목록 & 블로그 참고도 드로어 -->
-          <div id="pmDrawer" class="pm-card pm-drawer collapsed">
-            <div class="pm-drawer-bar">
-              <div class="pm-drawer-tabs" role="tablist">
-                <button type="button" id="pmTabSectorsBtn" class="pm-drawer-tab active" role="tab">공간 검색</button>
-                <button type="button" id="pmTabRefsBtn" class="pm-drawer-tab hidden" role="tab">
-                  참고 평면도 <span id="pmRefsCountBadge" class="pm-tab-badge">0</span>
-                </button>
-              </div>
-              <button type="button" id="pmDrawerToggleBtn" class="pm-mini-toggle">
-                <span id="pmDrawerToggleLabel">공간 검색 · 참고도 펼치기</span>
-              </button>
-            </div>
-
-            <div id="pmSectorsPane" class="pm-drawer-pane">
-              <div class="pm-search-row">
-                <input type="search" id="pmSectorSearch" class="pm-search-input" placeholder="호수/실명 검색 (예: 308, 교학과, 화장실)" />
-                <div class="pm-scope-group">
-                  <button type="button" id="pmScopeFloorBtn" class="pm-scope-btn active">현재 층</button>
-                  <button type="button" id="pmScopeAllBtn" class="pm-scope-btn">전체 층</button>
-                </div>
-              </div>
-              <div id="pmSectorList" class="pm-sector-list"></div>
-            </div>
-
-            <div id="pmRefsPane" class="pm-drawer-pane hidden">
-              <div id="pmRefsGrid" class="pm-refs-grid"></div>
-            </div>
-          </div>
-        </aside>
-
-        <!-- 중앙/우측 인터랙티브 도식화 SVG 캔버스 영역 -->
-        <main class="pm-main">
-          <div class="pm-status-bar">
-            <div id="pmStatusText" class="pm-status-text">도면 로딩 중...</div>
-            <div class="pm-options-row">
-              <button type="button" id="pmGpsLocateBtn" class="pm-gps-locate-btn" title="현재 GPS 위치로 이 층의 가장 가까운 호실 자동 판별 및 실시간 추적">
-                📡 내 위치
-              </button>
-              <label class="pm-check-label">
-                <input type="checkbox" id="pmChkLabels" />
-                <span>호수 표시</span>
-              </label>
-              <label class="pm-check-label">
-                <input type="checkbox" id="pmChkGraph" />
-                <span>복도 그래프</span>
-              </label>
-            </div>
-          </div>
-
-          <!-- 전 건물 도식화 실내지도용 2단계 GPS 오차 보정 확인 배너 -->
-          <div id="pmGpsConfirmBanner" class="indoor-gps-confirm-banner pm-inline-banner hidden" role="status" aria-live="polite">
-            <div id="pmGpsConfirmStep1" class="igc-step1">
-              <p id="pmGpsConfirmQuestion" class="igc-question">📍 현재 위치가 [건물 층 호실]가 맞나요?</p>
-              <div class="igc-btn-row">
-                <button type="button" id="pmGpsConfirmYesBtn" class="igc-btn yes">예, 맞아요</button>
-                <button type="button" id="pmGpsConfirmNoBtn" class="igc-btn no">아니요, 달라요</button>
-              </div>
-            </div>
-            <div id="pmGpsConfirmStep2" class="igc-step2 hidden">
-              <div class="igc-step2-head">
-                <p class="igc-question">주변의 어느 위치에 계신가요?</p>
-                <button type="button" id="pmGpsConfirmCloseBtn" class="igc-close-btn" aria-label="확인 창 닫기">✕</button>
-              </div>
-              <div id="pmGpsNearbyList" class="igc-nearby-chips"></div>
-            </div>
-          </div>
-
-          <div id="pmCanvasWrap" class="pm-canvas-wrap">
-            <div id="pmSvgStage" class="pm-svg-stage">
-              <div id="pmSvgHost" class="pm-svg-host"></div>
-            </div>
-
-            <div id="pmLoadingState" class="pm-loading-state hidden">
-              <div class="gps-spinner" aria-hidden="true"></div>
-              <span>도식화 SVG 도면을 불러오는 중...</span>
-            </div>
-
-            <!-- 층간 이동(엘리베이터/계단) 도착 시 나타나는 실시간 동기화 확인 바 -->
-            <div id="pmFloorTransitionBar" class="pm-floor-transition-bar hidden" role="status" aria-live="assertive">
-              <span id="pmFloorTransitionMsg" class="pm-ft-msg">엘리베이터를 타고 이동하세요.</span>
-              <button type="button" id="pmFloorTransitionConfirmBtn" class="pm-ft-btn">이동 완료</button>
-            </div>
-
-            <!-- 줌/리셋 플로팅 컨트롤 -->
-            <div class="pm-zoom-controls" role="group" aria-label="도면 확대/축소">
-              <button type="button" id="pmZoomInBtn" class="pm-zoom-btn" title="확대">+</button>
-              <button type="button" id="pmZoomOutBtn" class="pm-zoom-btn" title="축소">−</button>
-              <button type="button" id="pmZoomResetBtn" class="pm-zoom-btn" title="화면 맞춤">⟲</button>
-            </div>
-          </div>
-
-          <!-- 하단 범례 바 -->
-          <div class="pm-legend-bar" aria-label="실내 도면 범례">
-            <span><i class="pm-sw" style="background:#edf4ff;border-color:#9aa8ba;"></i>빈 강의실</span>
-            <span><i class="pm-sw" style="background:#7cb9ff;border-color:#1d4ed8;"></i>선택·경로</span>
-            <span><i class="pm-sw" style="background:#bbf7d0;border-color:#16a34a;"></i>계단</span>
-            <span><i class="pm-sw" style="background:#ede9fe;border-color:#7c3aed;"></i>엘리베이터</span>
-            <span><i class="pm-sw" style="background:#0369a1;border-color:#075985;"></i>남 화장실</span>
-            <span><i class="pm-sw" style="background:#ec4899;border-color:#be185d;"></i>여 화장실</span>
-          </div>
-        </main>
-      </div>
-    </div>
-
-    <!-- 블로그 참고도 원본 확대 라이트박스 -->
-    <div id="pmRefLightbox" class="pm-ref-lightbox hidden" role="dialog" aria-modal="true" aria-label="참고 평면도 크게 보기">
-      <div class="pm-lightbox-card">
-        <div class="pm-lightbox-header">
-          <strong id="pmRefLightboxCaption">참고 평면도</strong>
-          <button type="button" id="pmRefLightboxClose" class="pm-lightbox-close" aria-label="닫기">✕</button>
+      <!-- 2. 현재 건물명 & 층 선택 컴팩트 바 (1줄) -->
+      <div class="pm-floor-strip">
+        <div class="pm-floor-strip-top">
+          <span id="pmCurrentBuildingBadge" class="pm-bldg-badge">🏢 IT대학</span>
+          <span id="pmFloorSummary" class="pm-floor-summary">로딩 중...</span>
         </div>
-        <div class="pm-lightbox-img-wrap">
-          <img id="pmRefLightboxImg" src="" alt="참고 평면도" />
+        <div id="pmFloorPills" class="pm-floor-pills" role="tablist" aria-label="건물 층 선택"></div>
+      </div>
+
+      <!-- 3. 호실 출발/도착 안내 힌트 배너 -->
+      <div id="pmGuideHintBanner" class="pm-guide-hint-banner hidden" role="status" aria-live="polite">
+        <span id="pmGuideHintText" class="pm-gh-text">도착할 호실을 지도에서 선택하거나 상단에서 검색하세요.</span>
+        <button type="button" id="pmGuideHintResetBtn" class="pm-gh-reset" aria-label="선택 취소">취소</button>
+      </div>
+
+      <!-- 4. 타 건물 이동 시 실내외 연속 경로 안내 배너 -->
+      <div id="pmCrossBuildingBanner" class="pm-cross-bldg-banner hidden" role="status" aria-live="polite">
+        <div class="pm-cb-info">
+          <strong id="pmCrossBuildingTitle">🚪 1단계: 현재 건물 출입구로 이동</strong>
+          <span id="pmCrossBuildingSub">출구로 나간 뒤 야외 보행로를 따라 목표 건물로 이어집니다.</span>
+        </div>
+        <button type="button" id="pmCrossGoOutdoorBtn" class="pm-cb-btn">야외 경로 바로 보기 ➔</button>
+      </div>
+
+      <!-- 5. 실내 GPS (실험) 활성화 시에만 표시되는 2단계 오차 보정 확인 배너 -->
+      <div id="pmGpsConfirmBanner" class="indoor-gps-confirm-banner pm-inline-banner hidden" role="status"
+        aria-live="polite">
+        <div id="pmGpsConfirmStep1" class="igc-step1">
+          <p id="pmGpsConfirmQuestion" class="igc-question">📍 현재 위치가 [건물 층 호실]가 맞나요?</p>
+          <div class="igc-btn-row">
+            <button type="button" id="pmGpsConfirmYesBtn" class="igc-btn yes">예, 맞아요</button>
+            <button type="button" id="pmGpsConfirmNoBtn" class="igc-btn no">아니요, 달라요</button>
+          </div>
+        </div>
+        <div id="pmGpsConfirmStep2" class="igc-step2 hidden">
+          <div class="igc-step2-head">
+            <p class="igc-question">주변의 어느 위치에 계신가요?</p>
+            <button type="button" id="pmGpsConfirmCloseBtn" class="igc-close-btn" aria-label="확인 창 닫기">✕</button>
+          </div>
+          <div id="pmGpsNearbyList" class="igc-nearby-chips"></div>
         </div>
       </div>
+
+      <!-- 6. 중앙 도식화 SVG 지도 본문 (화면 최대 확장) -->
+      <main class="pm-main pm-unified-main">
+        <div class="pm-status-bar">
+          <div id="pmStatusText" class="pm-status-text">도면 로딩 중...</div>
+          <div class="pm-options-row">
+            <button type="button" id="pmGpsLocateBtn" class="pm-gps-locate-btn" aria-pressed="false"
+              title="실험 기능: 스마트폰 실시간 GPS로 대략적인 실내 위치를 표시합니다 (기본 OFF)">
+              📡 실내 GPS (실험)
+            </button>
+            <label class="pm-check-label">
+              <input type="checkbox" id="pmChkLabels" checked />
+              <span>호수 표시</span>
+            </label>
+            <label class="pm-check-label">
+              <input type="checkbox" id="pmChkGraph" />
+              <span>복도</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="pmCanvasWrap" class="pm-canvas-wrap">
+          <div id="pmSvgStage" class="pm-svg-stage">
+            <div id="pmSvgHost" class="pm-svg-host"></div>
+          </div>
+
+          <div id="pmLoadingState" class="pm-loading-state hidden">
+            <div class="gps-spinner" aria-hidden="true"></div>
+            <span>도식화 실내지도를 불러오는 중...</span>
+          </div>
+
+          <!-- 호실 클릭 시 해당 위치에 뜨는 [🚩 출발] / [🏁 도착] 선택 말풍선 팝오버 -->
+          <div id="pmSectorPopover" class="pm-sector-popover hidden" role="dialog" aria-label="호실 출발·도착 선택">
+            <div class="pm-pop-head">
+              <strong id="pmPopoverTitle" class="pm-pop-title">[3F] 301호</strong>
+              <button type="button" id="pmPopoverCloseBtn" class="pm-pop-close" aria-label="닫기">✕</button>
+            </div>
+            <div class="pm-pop-actions">
+              <button type="button" id="pmPopoverSetStartBtn" class="pm-pop-btn start">🚩 출발</button>
+              <button type="button" id="pmPopoverSetEndBtn" class="pm-pop-btn end">🏁 도착</button>
+            </div>
+          </div>
+
+          <!-- 시뮬레이션 층간 이동(엘리베이터/계단) 도착 시 나타나는 확인 바 -->
+          <div id="pmFloorTransitionBar" class="pm-floor-transition-bar hidden" role="status" aria-live="assertive">
+            <span id="pmFloorTransitionMsg" class="pm-ft-msg">엘리베이터를 타고 이동하세요.</span>
+            <button type="button" id="pmFloorTransitionConfirmBtn" class="pm-ft-btn">이동 완료</button>
+          </div>
+
+          <!-- 줌/리셋 플로팅 컨트롤 -->
+          <div class="pm-zoom-controls" role="group" aria-label="도면 확대/축소">
+            <button type="button" id="pmZoomInBtn" class="pm-zoom-btn" title="확대">+</button>
+            <button type="button" id="pmZoomOutBtn" class="pm-zoom-btn" title="축소">−</button>
+            <button type="button" id="pmZoomResetBtn" class="pm-zoom-btn" title="화면 맞춤">⟲</button>
+          </div>
+        </div>
+
+        <!-- 7. 경로 생성 시에만 노출되는 컴팩트 컨트롤 바 ([계단 vs 엘리베이터] + [▶ 이동 시뮬레이션]) -->
+        <div id="pmRouteControlBar" class="pm-route-control-bar hidden" aria-label="실내 경로 옵션 및 시뮬레이션">
+          <div class="pm-rcb-top">
+            <div class="pm-rcb-summary-col">
+              <strong id="pmRouteSummaryText" class="pm-rcb-title">3F 301호 → 2F 203호</strong>
+              <span id="pmRouteMetricText" class="pm-rcb-meta">약 2분 · 95m</span>
+            </div>
+            <div id="pmRouteFloorChips" class="pm-route-floor-chips"></div>
+            <button type="button" id="pmClearRouteBtn" class="pm-rcb-clear" title="경로 초기화" aria-label="경로 초기화">✕</button>
+          </div>
+
+          <!-- 층간 이동 시 표시되는 [🪜 계단 경로] / [🛗 엘리베이터 경로] 스위치 (같은 층 이동 시 자동 숨김) -->
+          <div id="pmTransitSwitchRow" class="pm-transit-switch-row" role="tablist" aria-label="층간 이동 수단 선택">
+            <button type="button" id="pmModeStairsBtn" class="pm-transit-btn" data-mode="stairs" role="tab" aria-selected="false">
+              <span>🪜 계단 경로</span>
+              <strong id="pmModeStairsEta" class="pm-transit-eta">2분</strong>
+            </button>
+            <button type="button" id="pmModeElevatorBtn" class="pm-transit-btn active" data-mode="elevator" role="tab" aria-selected="true">
+              <span>🛗 엘리베이터 경로</span>
+              <strong id="pmModeElevatorEta" class="pm-transit-eta">3분</strong>
+            </button>
+          </div>
+
+          <!-- 이동 시뮬레이션 버튼 (전 건물 23개동 지원) -->
+          <button type="button" id="pmSimToggleBtn" class="pm-rcb-sim-btn">
+            ▶ 이동 시뮬레이션
+          </button>
+        </div>
+
+        <!-- 하단 범례 바 -->
+        <div class="pm-legend-bar" aria-label="실내 도면 범례">
+          <span><i class="pm-sw" style="background:#edf4ff;border-color:#9aa8ba;"></i>강의실</span>
+          <span><i class="pm-sw" style="background:#7cb9ff;border-color:#1d4ed8;"></i>선택·경로</span>
+          <span><i class="pm-sw" style="background:#bbf7d0;border-color:#16a34a;"></i>계단</span>
+          <span><i class="pm-sw" style="background:#ede9fe;border-color:#7c3aed;"></i>ELV</span>
+          <span><i class="pm-sw" style="background:#0369a1;border-color:#075985;"></i>남</span>
+          <span><i class="pm-sw" style="background:#ec4899;border-color:#be185d;"></i>여</span>
+        </div>
+      </main>
     </div>
   </section>
-
-  <!-- =======================================================================
-       실내 도면 뷰어 모달 (타 건물 PDF 도면 보기용)
-       ======================================================================= -->
-  <div id="indoorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true"
-    aria-labelledby="indoorModalTitle">
-    <div class="modal-card indoor-floorplan-modal">
-      <div class="modal-header">
-        <div>
-          <span class="modal-step-badge" id="modalStepBadge">수원대학교 공식 건축 평면도</span>
-          <h3 id="indoorModalTitle" class="modal-title">미래혁신관 실내 도면 안내</h3>
-        </div>
-        <button type="button" id="closeIndoorModalBtn" class="sheet-x-btn" aria-label="모달 닫기">
-          <i data-lucide="x"></i>
-        </button>
-      </div>
-
-      <!-- 층별 선택 버튼 바 (B3 ~ 6F 등) -->
-      <div class="floor-selector-bar" id="floorSelectorBar" role="tablist" aria-label="층 선택"></div>
-
-      <!-- 선택된 층의 주요 실/강의실 요약 -->
-      <div class="floor-summary-banner" id="floorSummaryBanner">
-        <i data-lucide="info"></i>
-        <span id="floorSummaryText">1F 주출입구 로비 · 대강의실 · 전산실습실</span>
-      </div>
-
-      <!-- 실제 PDF 도면 임베드 뷰어 영역 -->
-      <div class="floorplan-viewer-frame" id="floorplanViewerContainer">
-        <iframe id="floorplanPdfFrame" title="건물 층별 평면도 PDF 뷰어" src="about:blank"></iframe>
-        <div id="floorplanFallbackBox" class="floorplan-fallback hidden">
-          <div class="preview-row">
-            <span class="preview-label">도착 건물</span>
-            <strong id="modalBuildingName">본관 (대학본부)</strong>
-          </div>
-          <div class="preview-row">
-            <span class="preview-label">층수 구성</span>
-            <strong id="modalBuildingFloors">지하 1층 ~ 지상 5층</strong>
-          </div>
-          <div class="preview-row">
-            <span class="preview-label">주요 시설</span>
-            <strong id="modalBuildingPreview">1F 로비 무인발급기 · 교무입학처</strong>
-          </div>
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <a id="openPdfNewTabLink" href="#" target="_blank" rel="noopener" class="btn-indoor-view">
-          <i data-lucide="external-link"></i>
-          <span>원본 도면 크게 보기</span>
-        </a>
-        <button type="button" id="confirmIndoorModalBtn" class="btn-find-route">
-          <i data-lucide="navigation"></i>
-          <span>이 건물로 길찾기</span>
-        </button>
-      </div>
-    </div>
-  </div>
 
   <!-- =======================================================================
        PWA 앱 다운로드 & 홈 화면 설치 유도 플로팅 배너
@@ -1030,6 +775,22 @@
           <button type="button" class="gps-manual-origin-btn" data-origin-id="west_gate_cu">🏪 CU 쪽문</button>
           <button type="button" class="gps-manual-origin-btn" data-origin-id="__map_click__">🖱️ 지도 직접 클릭</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       [야외 ➔ 실내 자동 전환] 목표 건물 15~20m 근처 도착 시 실내 지도 전환 확인창
+       ======================================================================= -->
+  <div id="outdoorArrivalIndoorModal" class="modal-backdrop outdoor-arrival-modal hidden" role="dialog"
+    aria-modal="true" aria-labelledby="outdoorArrivalIndoorMsg">
+    <div class="modal-card outdoor-arrival-card">
+      <div class="oa-badge">🏫 목표 건물 도착 감지</div>
+      <h3 id="outdoorArrivalIndoorMsg" class="oa-title">🏫 목표 건물(IT대학) 근처에 도착했습니다. 실내 지도로 전환하시겠습니까?</h3>
+      <p id="outdoorArrivalIndoorSub" class="oa-sub">진입하신 출입구와 연결 층을 출발점으로 도식화 실내 길안내를 바로 시작합니다.</p>
+      <div class="oa-actions">
+        <button type="button" id="outdoorArrivalNoBtn" class="oa-btn no">아니오</button>
+        <button type="button" id="outdoorArrivalYesBtn" class="oa-btn yes">예</button>
       </div>
     </div>
   </div>

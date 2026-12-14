@@ -136,6 +136,15 @@
       matchedRoomId: 'room_308',
       matchedRoomNumber: '308호',
     },
+    // [요구사항 4] 목표 건물 15~20m 근처 도착 시 실내 전환 확인창 상태 & 무한 반복 방지 쿨다운
+    indoorArrivalPrompt: {
+      isOpen: false,
+      activePayload: null, // { destId, buildingName, entranceId, entranceName, entryFloor, approachLat, approachLng, targetRoomId, roomQuery, roomFloor }
+      dismissedKey: null,
+      dismissedAt: 0,
+      dismissedLat: null,
+      dismissedLng: null,
+    },
   };
 
   let router = null;
@@ -212,8 +221,6 @@
     dom.detailFloorBadge = document.getElementById('detailFloorBadge');
     dom.detailBuildingCopy = document.getElementById('detailBuildingCopy');
     dom.openFloorPlanBtn = document.getElementById('openFloorPlanBtn');
-    dom.openPanelMapQuickBtn = document.getElementById('openPanelMapQuickBtn');
-    dom.indoorSwitchToPanelMapBtn = document.getElementById('indoorSwitchToPanelMapBtn');
     dom.goRouteViewBtn = document.getElementById('goRouteViewBtn');
     dom.goRouteViewBtnText = document.getElementById('goRouteViewBtnText');
 
@@ -298,6 +305,13 @@
     dom.indoorBannerSub = document.getElementById('indoorBannerSub');
     dom.openIndoorGuideBtn = document.getElementById('openIndoorGuideBtn');
 
+    // 목표 건물 15~20m 도착 시 실내 지도 전환 확인창
+    dom.outdoorArrivalIndoorModal = document.getElementById('outdoorArrivalIndoorModal');
+    dom.outdoorArrivalIndoorMsg = document.getElementById('outdoorArrivalIndoorMsg');
+    dom.outdoorArrivalIndoorSub = document.getElementById('outdoorArrivalIndoorSub');
+    dom.outdoorArrivalYesBtn = document.getElementById('outdoorArrivalYesBtn');
+    dom.outdoorArrivalNoBtn = document.getElementById('outdoorArrivalNoBtn');
+
     dom.startNavBtn = document.getElementById('startNavBtn');
     dom.startNavBtnText = document.getElementById('startNavBtnText');
     dom.sheetSimBtn = document.getElementById('sheetSimBtn');
@@ -305,20 +319,6 @@
     dom.stopNavBtn = document.getElementById('stopNavBtn');
     dom.sheetFacilitiesList = document.getElementById('sheetFacilitiesList');
     dom.checkpointTimeline = document.getElementById('checkpointTimeline');
-
-    // Indoor Floor Plan Modal
-    dom.indoorModal = document.getElementById('indoorModal');
-    dom.indoorModalTitle = document.getElementById('indoorModalTitle');
-    dom.closeIndoorModalBtn = document.getElementById('closeIndoorModalBtn');
-    dom.floorSelectorBar = document.getElementById('floorSelectorBar');
-    dom.floorSummaryText = document.getElementById('floorSummaryText');
-    dom.floorplanPdfFrame = document.getElementById('floorplanPdfFrame');
-    dom.floorplanFallbackBox = document.getElementById('floorplanFallbackBox');
-    dom.modalBuildingName = document.getElementById('modalBuildingName');
-    dom.modalBuildingFloors = document.getElementById('modalBuildingFloors');
-    dom.modalBuildingPreview = document.getElementById('modalBuildingPreview');
-    dom.openPdfNewTabLink = document.getElementById('openPdfNewTabLink');
-    dom.confirmIndoorModalBtn = document.getElementById('confirmIndoorModalBtn');
 
     // [Step 4 PWA & 버전 관리 UI 요소]
     dom.appVersionBar = document.getElementById('appVersionBar');
@@ -1138,11 +1138,11 @@
     // 저장(즐겨찾기 ★) 상태 반영 (건물 및 강의실 개별 지원)
     updateBookmarkBtnUI();
 
-    if (dom.openPanelMapQuickBtn) {
-      const supportsPanel =
+    if (dom.openFloorPlanBtn) {
+      const supportsSchematic =
         window.PanelMapIndoorController &&
         window.PanelMapIndoorController.hasBuilding(buildingId);
-      dom.openPanelMapQuickBtn.classList.toggle('hidden', !supportsPanel);
+      dom.openFloorPlanBtn.classList.toggle('hidden', !supportsSchematic);
     }
 
     switchSheetView('building');
@@ -1399,12 +1399,17 @@
                 route.destinationEntranceId ||
                 state.currentOutdoorEntranceId ||
                 state.pendingIndoorEntranceId,
+              browseOnly: false,
               speak: true,
             });
           });
         } else if (supportsPanelMap) {
           arriveMarker.on('click', () => {
-            openIndoorFloorPlanModal(dest.id);
+            openIndoorFloorPlanModal(dest.id, {
+              autoStartEntranceRoute: true,
+              approachLat: cp.lat,
+              approachLng: cp.lng,
+            });
           });
         }
       }
@@ -2384,7 +2389,7 @@
 
   /**
    * =======================================================================
-   * 6. 실내 도면 뷰어 모달 & Step 2 2D 실내 길안내 모드 (IT대학 우선 적용)
+   * 6. 도식화 실내 지도 단일 전환 진입 (IT대학 단일 엔진 공유 + 전 건물 23개동)
    * =======================================================================
    */
   async function openITCollegeIndoorNavigation(options = {}) {
@@ -2397,7 +2402,20 @@
     const roomId = options.roomId || state.pendingIndoorRoomId || 'room_310';
     state.pendingIndoorRoomId = roomId;
 
-    // [요구사항 1] 실내 동일 건물 내 이동인 경우 야외 경로 계산을 건너뛰고 순수 실내 안내로 진입
+    // [단순 열람 모드] 야외 경로가 없을 때 도식화 지도를 깨끗하게 열람(호실 클릭으로 출발/도착 지정)
+    if (options.browseOnly) {
+      if (panelMapIndoor) {
+        await panelMapIndoor.openFromIndoorNav({
+          browseOnly: true,
+          roomQuery: options.roomQuery || null,
+          floorId: options.floorId || options.initialFloor || null,
+        });
+      }
+      if (window.lucide) window.lucide.createIcons();
+      return;
+    }
+
+    // [실내 동일 건물 내 이동] 야외 경로 계산을 건너뛰고 순수 실내 도식화 안내로 진입
     if (options.directionMode === 'indoor') {
       indoorNav.open({
         directionMode: 'indoor',
@@ -2405,15 +2423,22 @@
         destRoomId: roomId,
         roomId: roomId,
         initialFloor: options.initialFloor || state.floorSelectState.selectedFloor || '3F',
-        isRealGpsNavigating: options.isRealGpsNavigating !== false,
+        headless: true,
+        isRealGpsNavigating: false,
         speak: options.speak !== false,
       });
+      if (panelMapIndoor) {
+        await panelMapIndoor.openFromIndoorNav({
+          browseOnly: false,
+          floorId: options.initialFloor || state.floorSelectState.selectedFloor || '3F',
+        });
+      }
       if (window.lucide) window.lucide.createIcons();
       return;
     }
 
     // 야외 경로가 아직 계산되지 않았거나 다른 건물을 가리키고 있었다면
-    // 먼저 현재 출발지(또는 클릭 좌표)에서 IT대학 입구까지의 야외 경로를 계산하여 도착 입구를 100% 동기화
+    // 현재 출발지에서 IT대학 입구까지의 야외 경로를 계산하여 도착 입구를 100% 동기화
     const isCurrentRouteItCollege =
       state.currentRoute &&
       (state.currentRoute.endNodeId === 'it_college' ||
@@ -2446,30 +2471,31 @@
       state.pendingIndoorEntranceId ||
       (resolvedOutdoorEnt ? resolvedOutdoorEnt.id : 'ent_1f_main');
 
-    // 상태 보존
     state.currentOutdoorEntranceId = entranceId;
     state.pendingIndoorEntranceId = entranceId;
-
     state.selectedDestId = 'it_college';
     refreshBuildingMarkersStyle();
     updateQuickChipsActiveState();
 
-    // 바텀 시트 안내 문구도 현재 선택된 강의실과 진입 입구로 즉시 동기화
     if (state.currentRoute) {
       populateRouteSheet(state.currentRoute);
     }
 
+    // 헤드리스 단일 엔진 계산 (실내 GPS 자동 추적은 기본 OFF)
     indoorNav.open({
       roomId,
       entranceId,
       outdoorOriginId: state.startNodeId,
       routePreference: currentPref,
       autoStartSim: Boolean(options.autoStartSim),
+      headless: true,
+      isRealGpsNavigating: false,
       speak: options.speak !== false,
     });
 
-    if (options.openSchematic && panelMapIndoor) {
-      panelMapIndoor.openFromIndoorNav();
+    // 모든 실내 지도는 도식화 지도로 단일 개방
+    if (panelMapIndoor) {
+      await panelMapIndoor.openFromIndoorNav({ browseOnly: false });
     }
 
     if (window.lucide) {
@@ -2477,108 +2503,109 @@
     }
   }
 
-  function openIndoorFloorPlanModal(buildingId) {
+  function openIndoorFloorPlanModal(buildingId, options = {}) {
     const targetId = buildingId || state.selectedDestId || 'it_college';
 
-    // IT대학인 경우 기존 Step 2 2D 실내 도면 및 강의실 길안내 모드로 즉시 전환 (기존 기능 완벽 보존)
+    const routeDestId =
+      state.currentRoute &&
+      (state.currentRoute.destinationId ||
+        state.currentRoute.endNodeId ||
+        (state.currentRoute.destinationBuilding && state.currentRoute.destinationBuilding.id));
+    const isRoutingToTarget = Boolean(
+      state.currentRoute && routeDestId && routeDestId === targetId
+    );
+    const shouldAutoStartFromEntrance = Boolean(
+      options.autoStartEntranceRoute || isRoutingToTarget
+    );
+
+    // 1. IT대학: 단일 엔진(IndoorNavigator) + 도식화 지도 통합 오픈
     if (targetId === 'it_college' && indoorNav) {
-      const entId =
-        state.currentOutdoorEntranceId ||
-        (state.currentRoute && state.currentRoute.destinationEntranceId) ||
-        state.pendingIndoorEntranceId ||
-        null;
-      openITCollegeIndoorNavigation({
-        roomId: state.pendingIndoorRoomId || 'room_203',
-        entranceId: entId,
-        speak: true,
-      });
+      const targetRoomMetaMatches =
+        state.targetRoomMeta && state.targetRoomMeta.buildingId === 'it_college';
+      const roomQuery =
+        options.roomQuery ||
+        (targetRoomMetaMatches ? state.targetRoomMeta.roomNumber || state.targetRoomMeta.name : null);
+      const floorId =
+        options.floorId || (targetRoomMetaMatches ? state.targetRoomMeta.floor : null);
+
+      if (shouldAutoStartFromEntrance) {
+        const entId =
+          options.entranceId ||
+          state.currentOutdoorEntranceId ||
+          (state.currentRoute && state.currentRoute.destinationEntranceId) ||
+          state.pendingIndoorEntranceId ||
+          null;
+        openITCollegeIndoorNavigation({
+          roomId:
+            options.roomId ||
+            (targetRoomMetaMatches ? state.targetRoomMeta.roomId : null) ||
+            state.pendingIndoorRoomId ||
+            'room_203',
+          entranceId: entId,
+          browseOnly: false,
+          speak: true,
+        });
+      } else {
+        openITCollegeIndoorNavigation({
+          roomId:
+            options.roomId ||
+            (targetRoomMetaMatches ? state.targetRoomMeta.roomId : null) ||
+            state.pendingIndoorRoomId ||
+            'room_203',
+          roomQuery,
+          floorId,
+          browseOnly: true,
+          skipOutdoorRoute: true,
+          speak: false,
+        });
+      }
       return;
     }
 
-    // 전 건물(23개동) 도식화 SVG 실내지도 연동 (suwon_building_maps / SuwonBuildingMap)
+    // 2. 전 건물(23개동) 도식화 SVG 실내지도 단일 오픈
     if (
       panelMapIndoor &&
       window.PanelMapIndoorController &&
       window.PanelMapIndoorController.hasBuilding(targetId)
     ) {
       const roomQuery =
-        state.targetRoomMeta && state.targetRoomMeta.buildingId === targetId
+        options.roomQuery ||
+        (state.targetRoomMeta && state.targetRoomMeta.buildingId === targetId
           ? state.targetRoomMeta.roomNumber || state.targetRoomMeta.name
-          : null;
+          : null);
       const floorId =
-        state.targetRoomMeta && state.targetRoomMeta.buildingId === targetId
+        options.floorId ||
+        (state.targetRoomMeta && state.targetRoomMeta.buildingId === targetId
           ? state.targetRoomMeta.floor
-          : null;
+          : null);
+
+      let approachLat = options.approachLat;
+      let approachLng = options.approachLng;
+      if (
+        !Number.isFinite(approachLat) &&
+        isRoutingToTarget &&
+        state.currentRoute &&
+        Array.isArray(state.currentRoute.coordinates) &&
+        state.currentRoute.coordinates.length
+      ) {
+        const lastCoord = state.currentRoute.coordinates[state.currentRoute.coordinates.length - 1];
+        approachLat = lastCoord[0];
+        approachLng = lastCoord[1];
+      }
+
       panelMapIndoor.open({
         buildingId: targetId,
         roomQuery,
         floorId,
+        approachLat,
+        approachLng,
+        autoStartEntranceRoute: shouldAutoStartFromEntrance,
+        browseOnly: !shouldAutoStartFromEntrance,
       });
       return;
     }
 
-    const b = CAMPUS_NODES[targetId];
-    if (!b) return;
-
-    dom.indoorModalTitle.textContent = `${b.name} 실내 도면 안내`;
-    dom.floorSelectorBar.innerHTML = '';
-
-    const plans = b.floorPlans || [];
-    if (plans.length > 0) {
-      // 기본으로 지상 1층(1F) 또는 첫 번째 층 선택
-      const defaultIdx = Math.max(
-        0,
-        plans.findIndex((p) => p.floor === '1F')
-      );
-
-      plans.forEach((plan, idx) => {
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `floor-tab-btn ${idx === defaultIdx ? 'active' : ''}`;
-        btn.textContent = plan.floor;
-        btn.title = plan.label;
-        btn.addEventListener('click', () => {
-          dom.floorSelectorBar
-            .querySelectorAll('.floor-tab-btn')
-            .forEach((el) => el.classList.remove('active'));
-          btn.classList.add('active');
-          loadFloorPlanEntry(b, plan);
-        });
-        dom.floorSelectorBar.appendChild(btn);
-      });
-
-      loadFloorPlanEntry(b, plans[defaultIdx]);
-    } else {
-      loadFloorPlanEntry(b, null);
-    }
-
-    dom.indoorModal.classList.remove('hidden');
-    if (window.lucide) window.lucide.createIcons();
-  }
-
-  function loadFloorPlanEntry(building, plan) {
-    if (plan && plan.file) {
-      const encodedUrl = encodeURI(plan.file);
-      dom.floorSummaryText.textContent = `${plan.label} (${plan.floor}): ${plan.summary}`;
-      dom.floorplanPdfFrame.src = encodedUrl;
-      dom.floorplanPdfFrame.classList.remove('hidden');
-      dom.floorplanFallbackBox.classList.add('hidden');
-      dom.openPdfNewTabLink.href = encodedUrl;
-      dom.openPdfNewTabLink.classList.remove('hidden');
-    } else {
-      dom.floorSummaryText.textContent = plan
-        ? `${plan.label}: ${plan.summary}`
-        : `${building.name} 층별 안내`;
-      dom.floorplanPdfFrame.src = 'about:blank';
-      dom.floorplanPdfFrame.classList.add('hidden');
-      dom.floorplanFallbackBox.classList.remove('hidden');
-      dom.openPdfNewTabLink.classList.add('hidden');
-
-      dom.modalBuildingName.textContent = building.fullName || building.name;
-      dom.modalBuildingFloors.textContent = building.floors || '지상 1층 ~ 5층';
-      dom.modalBuildingPreview.textContent =
-        plan ? plan.summary : building.indoorPreview || (building.facilities || []).join(' · ');
-    }
+    showToast('해당 구역은 실내 도식화 지도가 제공되지 않는 야외 시설입니다.');
   }
 
   /**
@@ -2652,7 +2679,7 @@
     if (dom.miniOpenIndoorBtn) {
       dom.miniOpenIndoorBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        openIndoorFloorPlanModal(state.selectedDestId);
+        openIndoorFloorPlanModal(state.selectedDestId, { autoStartEntranceRoute: true });
       });
     }
 
@@ -3261,7 +3288,7 @@
         (state.targetRoomMeta && state.targetRoomMeta.buildingId === 'it_college'));
 
     // [시나리오 1] 실내 동일 건물 내 이동 (예: IT대학 3층 308호 ➔ IT대학 3층 310호 또는 타 층 강의실)
-    // 1층 출입구를 절대 거치지 않고, 3층 내 위치(308호)에서 310호로 복도 직통 순수 실내 경로 안내!
+    // 1층 출입구를 절대 거치지 않고, 3층 내 위치(308호)에서 310호로 복도 직통 순수 실내 도식화 경로 안내!
     if (isSameBuilding && indoorNav) {
       dom.floorSelectModal?.classList.add('hidden');
       indoorNav.open({
@@ -3270,9 +3297,13 @@
         destRoomId: targetRoomId,
         roomId: targetRoomId,
         initialFloor: chosenFloor,
-        isRealGpsNavigating: true,
+        headless: true,
+        isRealGpsNavigating: false,
         speak: true,
       });
+      if (panelMapIndoor) {
+        await panelMapIndoor.openFromIndoorNav({ floorId: chosenFloor, browseOnly: false });
+      }
       return;
     }
 
@@ -3296,7 +3327,7 @@
       snapStage: 2,
     });
 
-    // 2. IT대학인 경우 2D 실내 도면을 '실내 호실 출발(exit)' 모드로 즉시 열어 안내!
+    // 2. IT대학인 경우 도식화 실내 지도를 '실내 호실 출발(exit)' 모드로 즉시 열어 안내!
     if (bldId === 'it_college' && indoorNav) {
       const exitEnt = indoorNav.router.resolveEntranceForOutdoorOrigin(
         targetOutdoorDestId,
@@ -3311,9 +3342,13 @@
         outdoorDestName: destNode.name,
         routePreference: state.activeRoutePreference || 'shortest',
         initialFloor: chosenFloor,
-        isRealGpsNavigating: true,
+        headless: true,
+        isRealGpsNavigating: false,
         speak: true,
       });
+      if (panelMapIndoor) {
+        await panelMapIndoor.openFromIndoorNav({ floorId: chosenFloor, browseOnly: false });
+      }
     } else {
       showToast(
         `🏢 ${bld.name} ${floorKo} ${roomNum}에서 출발하여 1층 출입구를 거쳐 ${destNode.name}까지 안내합니다.`
@@ -4181,6 +4216,15 @@
             (route.destinationBuilding && route.destinationBuilding.floors) || '실내 도면'
           })로 전환할 수 있습니다.`;
         }
+
+        // 시뮬레이션으로 목표 건물 입구에 도착했을 때도 동일하게 실내 지도 전환 확인창 표시
+        const lastCoord =
+          route && Array.isArray(route.coordinates) && route.coordinates.length
+            ? route.coordinates[route.coordinates.length - 1]
+            : null;
+        if (lastCoord) {
+          checkAndPromptIndoorArrival(lastCoord[0], lastCoord[1], route);
+        }
       },
 
       onStateChange: (simState) => {
@@ -4233,17 +4277,23 @@
             lat: rawLat,
             lng: rawLng,
             accuracy: gpsData.accuracy || 15,
+            speed: gpsData.speed !== undefined ? gpsData.speed : null,
             heading: typeof gpsData.heading === 'number' && !Number.isNaN(gpsData.heading) ? gpsData.heading : state.userPosition.bearing || 180,
+            timestamp: gpsData.timestamp || Date.now(),
           });
         }
 
-        // [단일 엔진 동기화] IT대학 원본 도면 지도 & 도식화 지도 모두 IndoorNavigator 단일 엔진으로 실시간 GPS 갱신
-        if (indoorNav && (indoorNav.isOpen || indoorNav.isSchematicViewActive)) {
-          indoorNav.updateUserGpsPosition(rawLat, rawLng);
-        }
-        // IT대학 외 22개 건물 도식화 실내지도 GPS 갱신
-        if (panelMapIndoor && panelMapIndoor.isOpen && !panelMapIndoor.isUsingSharedEngine()) {
-          panelMapIndoor.updateLiveGpsPosition(rawLat, rawLng, gpsData);
+        // [요구사항 4] 실내 실시간 GPS 추적은 [📡 실내 GPS (실험)] 토글이 ON일 때만 동작 (기본 OFF)
+        if (panelMapIndoor && panelMapIndoor.isOpen && panelMapIndoor.liveGpsEnabled) {
+          if (panelMapIndoor.isUsingSharedEngine() && indoorNav) {
+            indoorNav.updateUserGpsPosition(rawLat, rawLng, {
+              speed: gpsData.speed !== undefined ? gpsData.speed : null,
+              accuracy: gpsData.accuracy || 15,
+              timestamp: gpsData.timestamp || Date.now(),
+            });
+          } else {
+            panelMapIndoor.updateLiveGpsPosition(rawLat, rawLng, gpsData);
+          }
         }
 
         if (state.isNavigating && state.currentRoute) {
@@ -4254,6 +4304,9 @@
             lat: rawLat,
             lng: rawLng,
           });
+        } else if (state.currentRoute) {
+          // 경로가 표시된 상태에서 목표 건물 15~20m 이내로 걸어 들어온 경우에도 실내 전환 확인창 자동 감지
+          checkAndPromptIndoorArrival(rawLat, rawLng, state.currentRoute);
         }
       },
       onHeadingUpdate: (heading) => {
@@ -4269,25 +4322,219 @@
     gpsTracker.start();
   }
 
+  /**
+   * [요구사항 4] 현재 실시간 GPS에서 목표 건물 외곽선/매칭 출입구까지의 최단 거리(m) 계산
+   */
+  function computeDistanceToTargetBuildingMeters(lat, lng, route) {
+    if (!route) return Infinity;
+    const destId = route.endNodeId || route.destinationId || state.selectedDestId;
+    const destBld = CAMPUS_NODES[destId];
+    let minDist = Infinity;
+
+    // 1) 건물 실제 외곽선(Polygon)까지의 최단 거리 (건물 내부면 0m)
+    if (
+      destId &&
+      window.IndoorGpsEngine &&
+      typeof window.IndoorGpsEngine.distanceToBuildingPolygonMeters === 'function'
+    ) {
+      const polyDist = window.IndoorGpsEngine.distanceToBuildingPolygonMeters(lat, lng, destId);
+      if (Number.isFinite(polyDist) && polyDist < minDist) {
+        minDist = polyDist;
+      }
+    }
+
+    // 2) 매칭된 건물 출입구 좌표까지의 거리
+    if (destBld && Number.isFinite(destBld.entranceLat) && Number.isFinite(destBld.entranceLng)) {
+      const entDist = CampusRouter.haversineDistance(lat, lng, destBld.entranceLat, destBld.entranceLng);
+      if (entDist < minDist) minDist = entDist;
+    }
+
+    // 3) IT대학 다중 출입구(1F/2F/3F)까지의 최단 거리
+    if (destId === 'it_college') {
+      const itEntNodes = ['j_it_ent_1f', 'j_it_ent_2f', 'j_it_ent_3f'];
+      itEntNodes.forEach((jid) => {
+        const jn = CAMPUS_NODES[jid];
+        if (!jn) return;
+        const d = CampusRouter.haversineDistance(lat, lng, jn.lat, jn.lng);
+        if (d < minDist) minDist = d;
+      });
+    }
+
+    // 4) 최종 도착 체크포인트까지의 거리
+    if (Array.isArray(route.checkpoints) && route.checkpoints.length) {
+      const destCp = route.checkpoints[route.checkpoints.length - 1];
+      const cpDist = CampusRouter.haversineDistance(lat, lng, destCp.lat, destCp.lng);
+      if (cpDist < minDist) minDist = cpDist;
+    }
+
+    return minDist;
+  }
+
+  /**
+   * [요구사항 4] 실제 접근 GPS 기준으로 가장 가까운 건물 진입 출입구(층수 포함) 자동 매칭
+   */
+  function resolveApproachedEntranceForArrival(lat, lng, destId, route) {
+    if (destId === 'it_college' && indoorNav && window.IT_COLLEGE_INDOOR_DATA) {
+      const entranceCoords = [
+        { id: 'ent_1f_main', jid: 'j_it_ent_1f' },
+        { id: 'ent_2f_south', jid: 'j_it_ent_2f' },
+        { id: 'ent_3f_west', jid: 'j_it_ent_3f' },
+      ];
+      let nearest = null;
+      let minDist = Infinity;
+      entranceCoords.forEach((item) => {
+        const jn = CAMPUS_NODES[item.jid];
+        if (!jn) return;
+        const d = CampusRouter.haversineDistance(lat, lng, jn.lat, jn.lng);
+        if (d < minDist) {
+          minDist = d;
+          nearest = item;
+        }
+      });
+
+      const chosenId =
+        nearest && minDist <= 30
+          ? nearest.id
+          : (route && route.destinationEntranceId) ||
+            state.currentOutdoorEntranceId ||
+            state.pendingIndoorEntranceId ||
+            'ent_1f_main';
+      const entMeta = indoorNav.getEntranceById(chosenId);
+      return {
+        entranceId: entMeta ? entMeta.id : 'ent_1f_main',
+        entranceName: entMeta ? entMeta.name : '1층 남동측 주출입구',
+        entryFloor: entMeta ? entMeta.entryFloor : '1F',
+      };
+    }
+    return {
+      entranceId: null,
+      entranceName: '인근 진입 출입구',
+      entryFloor: '1F',
+    };
+  }
+
+  function showOutdoorArrivalIndoorModal(payload) {
+    if (!dom.outdoorArrivalIndoorModal || !payload) return;
+    state.indoorArrivalPrompt.isOpen = true;
+    state.indoorArrivalPrompt.activePayload = payload;
+
+    if (dom.outdoorArrivalIndoorMsg) {
+      dom.outdoorArrivalIndoorMsg.textContent = `🏫 목표 건물(${payload.buildingName}) 근처에 도착했습니다. 실내 지도로 전환하시겠습니까?`;
+    }
+    if (dom.outdoorArrivalIndoorSub) {
+      if (payload.destId === 'it_college') {
+        const roomLabel = payload.roomLabel ? ` ➔ 목적지 [${payload.roomLabel}]` : '';
+        dom.outdoorArrivalIndoorSub.textContent = `진입 출입구 [${payload.entranceName} (${payload.entryFloor})]를 출발점으로 도식화 실내 길안내를 시작합니다.${roomLabel}`;
+      } else {
+        const roomLabel = payload.roomQuery ? ` ➔ 목적지 [${payload.roomQuery}]` : '';
+        dom.outdoorArrivalIndoorSub.textContent = `접근하신 출입구와 연결 층을 출발점으로 도식화 실내 지도를 바로 엽니다.${roomLabel}`;
+      }
+    }
+    dom.outdoorArrivalIndoorModal.classList.remove('hidden');
+  }
+
+  function hideOutdoorArrivalIndoorModal() {
+    state.indoorArrivalPrompt.isOpen = false;
+    state.indoorArrivalPrompt.activePayload = null;
+    if (dom.outdoorArrivalIndoorModal) {
+      dom.outdoorArrivalIndoorModal.classList.add('hidden');
+    }
+  }
+
+  /**
+   * [요구사항 4] 목표 건물 외곽/출입구 반경 18~20m 이내 진입 감지 -> 실내 전환 확인창 표시 (무한 반복 방지 포함)
+   */
+  function checkAndPromptIndoorArrival(lat, lng, route) {
+    if (!route || !dom.outdoorArrivalIndoorModal) return false;
+    if (state.indoorArrivalPrompt.isOpen) return false;
+    if (indoorNav && (indoorNav.isOpen || indoorNav.isSchematicViewActive)) return false;
+    if (panelMapIndoor && panelMapIndoor.isOpen) return false;
+
+    const destId = route.endNodeId || route.destinationId || state.selectedDestId;
+    if (!destId) return false;
+    const destBld = CAMPUS_NODES[destId];
+    if (!destBld) return false;
+
+    const supportsIndoor =
+      destId === 'it_college' ||
+      (window.PanelMapIndoorController && window.PanelMapIndoorController.hasBuilding(destId));
+    if (!supportsIndoor) return false;
+
+    const distToTarget = computeDistanceToTargetBuildingMeters(lat, lng, route);
+    if (distToTarget > 20) return false;
+
+    // [아니오] 클릭 후 같은 위치에서 무한 반복 재팝업 방지 (쿨다운 60초 + 35m 이상 이탈 후 재진입 필요)
+    const promptKey = `${destId}:${route.routePreference || state.activeRoutePreference || 'shortest'}`;
+    const pState = state.indoorArrivalPrompt;
+    if (pState.dismissedKey === promptKey) {
+      const elapsed = Date.now() - (pState.dismissedAt || 0);
+      const movedFromDismiss =
+        Number.isFinite(pState.dismissedLat) && Number.isFinite(pState.dismissedLng)
+          ? CampusRouter.haversineDistance(lat, lng, pState.dismissedLat, pState.dismissedLng)
+          : 0;
+      if (elapsed < 60000 || movedFromDismiss < 35) {
+        return false;
+      }
+    }
+
+    const approached = resolveApproachedEntranceForArrival(lat, lng, destId, route);
+    const targetRoomId =
+      destId === 'it_college'
+        ? (state.targetRoomMeta && state.targetRoomMeta.buildingId === 'it_college'
+            ? state.targetRoomMeta.roomId
+            : state.pendingIndoorRoomId || 'room_203')
+        : null;
+    const itRoomNode =
+      targetRoomId && window.IT_COLLEGE_INDOOR_DATA && window.IT_COLLEGE_INDOOR_DATA.nodes
+        ? window.IT_COLLEGE_INDOOR_DATA.nodes[targetRoomId]
+        : null;
+
+    showOutdoorArrivalIndoorModal({
+      destId,
+      buildingName: destBld.name || route.destinationName || destId,
+      promptKey,
+      approachLat: lat,
+      approachLng: lng,
+      entranceId: approached.entranceId,
+      entranceName: approached.entranceName,
+      entryFloor: approached.entryFloor,
+      targetRoomId,
+      roomLabel: itRoomNode ? itRoomNode.roomNumber : null,
+      roomQuery:
+        state.targetRoomMeta && state.targetRoomMeta.buildingId === destId
+          ? state.targetRoomMeta.roomNumber || state.targetRoomMeta.name
+          : null,
+      roomFloor:
+        state.targetRoomMeta && state.targetRoomMeta.buildingId === destId
+          ? state.targetRoomMeta.floor
+          : null,
+    });
+
+    if (tts) {
+      tts.speak(
+        `목표 건물 ${destBld.name} 근처에 도착했습니다. 실내 지도로 전환하시겠습니까?`,
+        { turnType: 'arrive' }
+      );
+    }
+    return true;
+  }
+
   function handleRealWalkingGeofence(gpsData) {
     const route = state.currentRoute;
     if (!route || !route.checkpoints) return;
 
     const checkpoints = route.checkpoints;
     const destCp = checkpoints[checkpoints.length - 1];
-    const distToDest = CampusRouter.haversineDistance(
-      gpsData.lat,
-      gpsData.lng,
-      destCp.lat,
-      destCp.lng
-    );
+    const distToDest = computeDistanceToTargetBuildingMeters(gpsData.lat, gpsData.lng, route);
 
-    if (distToDest <= 18 && !state.triggeredGpsCheckpoints.has(destCp.id)) {
-      state.triggeredGpsCheckpoints.add(destCp.id);
-      renderCheckpointTimeline(checkpoints, checkpoints.length - 1);
-      tts.speak(destCp.voiceText, { turnType: 'arrive' });
-      dom.indoorTransitionBanner.classList.remove('hidden');
-      state.isNavigating = false;
+    // [요구사항 4] 목표 건물 외곽/출입구 반경 20m 이내 진입 시 실내 전환 확인창 자동 팝업
+    if (distToDest <= 20) {
+      if (!state.triggeredGpsCheckpoints.has(destCp.id)) {
+        state.triggeredGpsCheckpoints.add(destCp.id);
+        renderCheckpointTimeline(checkpoints, checkpoints.length - 1);
+        dom.indoorTransitionBanner.classList.remove('hidden');
+      }
+      checkAndPromptIndoorArrival(gpsData.lat, gpsData.lng, route);
       return;
     }
 
@@ -4558,56 +4805,10 @@
       setSheetSnapStage(1);
     };
 
-    // State 02 (건물 상세 시트) 내 버튼들: [실내 보기] / [길안내 시작] / [북마크] / [닫기]
+    // State 02 (건물 상세 시트) 내 버튼들: [실내 지도 보기] / [길안내 시작] / [북마크] / [닫기]
     dom.openFloorPlanBtn.addEventListener('click', () => {
-      if (state.targetRoomMeta && state.targetRoomMeta.buildingId === 'it_college' && indoorNav) {
-        openITCollegeIndoorNavigation({ roomId: state.targetRoomMeta.roomId, speak: true });
-      } else {
-        openIndoorFloorPlanModal(state.selectedDestId);
-      }
+      openIndoorFloorPlanModal(state.selectedDestId);
     });
-
-    const openSchematicIndoorMapView = () => {
-      if (!panelMapIndoor) return;
-      const targetBldg = state.selectedDestId || 'it_college';
-
-      // IT대학이 이미 IndoorNavigator에서 열려 있으면(시뮬레이션·GPS 진행 중 포함) 초기화 없이 그대로 전환!
-      if (indoorNav && (indoorNav.isOpen || indoorNav.isSchematicViewActive)) {
-        panelMapIndoor.openFromIndoorNav();
-        return;
-      }
-
-      // 건물 상세 카드에서 IT대학 도식화 실내지도로 바로 진입 시에도 단일 엔진(indoorNav) 초기화 후 공유
-      if (targetBldg === 'it_college' && indoorNav) {
-        const targetRoomId =
-          (state.targetRoomMeta && state.targetRoomMeta.roomId) ||
-          state.pendingIndoorRoomId ||
-          'room_203';
-        openITCollegeIndoorNavigation({
-          roomId: targetRoomId,
-          speak: true,
-          openSchematic: true,
-        });
-        return;
-      }
-
-      const roomQuery =
-        (state.targetRoomMeta && state.targetRoomMeta.roomNumber) || null;
-      const floorId =
-        (state.targetRoomMeta && state.targetRoomMeta.floor) || null;
-      panelMapIndoor.open({
-        buildingId: targetBldg,
-        roomQuery,
-        floorId,
-      });
-    };
-
-    if (dom.openPanelMapQuickBtn) {
-      dom.openPanelMapQuickBtn.addEventListener('click', openSchematicIndoorMapView);
-    }
-    if (dom.indoorSwitchToPanelMapBtn) {
-      dom.indoorSwitchToPanelMapBtn.addEventListener('click', openSchematicIndoorMapView);
-    }
 
     // [길안내 시작] 버튼: 클릭 시에만 길안내 경로 시트(#sheetViewRoute) 노출
     dom.goRouteViewBtn.addEventListener('click', () => {
@@ -4766,21 +4967,65 @@
       }
     });
 
-    // 실내 도면 모달 제어
-    dom.openIndoorGuideBtn.addEventListener('click', () => {
-      openIndoorFloorPlanModal(state.selectedDestId);
-    });
+    // 야외 길안내 중 배너의 [실내 지도 보기] -> 진입 출입구 자동 출발 연동
+    if (dom.openIndoorGuideBtn) {
+      dom.openIndoorGuideBtn.addEventListener('click', () => {
+        openIndoorFloorPlanModal(state.selectedDestId, { autoStartEntranceRoute: true });
+      });
+    }
 
-    const closeIndoorModal = () => {
-      dom.indoorModal.classList.add('hidden');
-      dom.floorplanPdfFrame.src = 'about:blank';
+    // [요구사항 4] 목표 건물 도착 시 실내 지도 전환 확인창 [예] / [아니오] 이벤트
+    if (dom.outdoorArrivalYesBtn) {
+      dom.outdoorArrivalYesBtn.addEventListener('click', () => {
+        const payload = state.indoorArrivalPrompt.activePayload;
+        hideOutdoorArrivalIndoorModal();
+        if (!payload) return;
+
+        state.isNavigating = false;
+        if (payload.destId === 'it_college' && indoorNav) {
+          indoorNav.gpsFloor = null;
+          openITCollegeIndoorNavigation({
+            roomId: payload.targetRoomId || 'room_203',
+            entranceId: payload.entranceId,
+            browseOnly: false,
+            speak: true,
+          });
+        } else if (panelMapIndoor) {
+          panelMapIndoor.open({
+            buildingId: payload.destId,
+            roomQuery: payload.roomQuery,
+            floorId: payload.roomFloor,
+            approachLat: payload.approachLat,
+            approachLng: payload.approachLng,
+            autoStartEntranceRoute: true,
+            browseOnly: false,
+          });
+        }
+      });
+    }
+
+    if (dom.outdoorArrivalNoBtn) {
+      dom.outdoorArrivalNoBtn.addEventListener('click', () => {
+        const payload = state.indoorArrivalPrompt.activePayload;
+        if (payload) {
+          state.indoorArrivalPrompt.dismissedKey = payload.promptKey;
+          state.indoorArrivalPrompt.dismissedAt = Date.now();
+          state.indoorArrivalPrompt.dismissedLat = payload.approachLat;
+          state.indoorArrivalPrompt.dismissedLng = payload.approachLng;
+        }
+        hideOutdoorArrivalIndoorModal();
+        showToast('야외 지도 화면을 그대로 유지합니다.');
+      });
+    }
+
+    // 테스트 및 외부 연동용 지오펜스 훅 노출
+    window.uswHandleOutdoorGpsGeofence = (gpsData) => {
+      if (gpsTracker && typeof gpsTracker.onLocationUpdate === 'function') {
+        gpsTracker.onLocationUpdate(gpsData);
+      } else {
+        handleRealWalkingGeofence(gpsData);
+      }
     };
-
-    dom.closeIndoorModalBtn.addEventListener('click', closeIndoorModal);
-    dom.confirmIndoorModalBtn.addEventListener('click', () => {
-      closeIndoorModal();
-      startRouteFindingToBuilding(state.selectedDestId || 'future_innovation');
-    });
   }
 
   function showToast(message) {
@@ -4862,7 +5107,14 @@
         onRequestOutdoorRouteToEntrance: (entrance, roomId, directionMode) => {
           state.pendingIndoorEntranceId = entrance.id;
           state.pendingIndoorRoomId = roomId || 'room_203';
+          if (directionMode === 'exit' && panelMapIndoor && panelMapIndoor.pendingCrossBuilding) {
+            panelMapIndoor.launchPendingCrossBuildingOutdoor();
+            return;
+          }
           indoorNav.close();
+          if (panelMapIndoor && panelMapIndoor.isOpen) {
+            panelMapIndoor.close({ silent: true, skipNavClose: true });
+          }
           if (directionMode === 'exit') {
             startRouteFindingToBuilding(state.selectedDestId || 'future_innovation', {
               keepIndoorEntrance: true,
@@ -4882,8 +5134,8 @@
       window.indoorNavigator = indoorNav;
     }
 
-    // 전 건물(23개동) 도식화 SVG 실내지도 & 복도 전용 다층 길찾기 컨트롤러 초기화
-    // (IT대학은 기존 원본 도면 IndoorNavigator 단일 엔진과 100% 실시간 공유)
+    // 전 건물(23개동) 단일 도식화 SVG 실내 내비게이션 컨트롤러 초기화
+    // (IT대학은 IndoorNavigator 단일 엔진과 100% 실시간 공유)
     if (window.PanelMapIndoorController && window.SuwonBuildingMap) {
       panelMapIndoor = new window.PanelMapIndoorController({
         baseUrl: './suwon-univ-navigation-penelmap/suwon_building_maps',
@@ -4900,21 +5152,46 @@
         onSwitchToOutdoorGuidance: async (campusBuildingId) => {
           await launchOutdoorEntranceGuidance(campusBuildingId);
         },
-        onSwitchToITLegacy: () => {
-          if (indoorNav && indoorNav.dualRoutes && (indoorNav.dualRoutes.elevator || indoorNav.dualRoutes.stairs)) {
-            return;
+        onCrossBuildingOutdoorTransition: async (payload) => {
+          if (!payload || !payload.targetCampusId || !CAMPUS_NODES[payload.targetCampusId]) return;
+          const originId =
+            payload.originCampusId && CAMPUS_NODES[payload.originCampusId]
+              ? payload.originCampusId
+              : state.startNodeId;
+          if (originId) {
+            state.startNodeId = originId;
+            state.customGpsCoord = null;
+            if (dom.startNodeSelect) dom.startNodeSelect.value = originId;
           }
-          openITCollegeIndoorNavigation({
-            roomId: state.pendingIndoorRoomId || 'room_203',
-            skipOutdoorRoute: true,
-            speak: true,
-          });
-        },
-        onRequestOutdoorRoute: (campusBuildingId) => {
-          if (CAMPUS_NODES[campusBuildingId]) {
-            openBuildingDetailView(campusBuildingId);
-            showToast(`🎯 ${CAMPUS_NODES[campusBuildingId].name} 목적지를 선택했습니다. [길안내 시작]을 눌러 안내를 시작하세요.`);
+          state.selectedDestId = payload.targetCampusId;
+          if (payload.roomQuery) {
+            const destNode = CAMPUS_NODES[payload.targetCampusId];
+            const cleanNum = String(payload.roomQuery).replace(/호$/, '').trim();
+            state.targetRoomMeta = {
+              buildingId: payload.targetCampusId,
+              roomNumber: payload.roomQuery,
+              floor: payload.floorId || null,
+              name: payload.roomName || payload.roomQuery,
+              title: `${destNode ? destNode.name : payload.targetBuildingName} ${payload.roomQuery}`,
+              roomId: payload.targetCampusId === 'it_college' ? `room_${cleanNum}` : null,
+            };
+            if (payload.targetCampusId === 'it_college' && indoorNav && indoorNav.router) {
+              const ensured = indoorNav.router.ensureDynamicRoomNode(cleanNum);
+              if (ensured) {
+                state.targetRoomMeta.roomId = ensured.id;
+                state.pendingIndoorRoomId = ensured.id;
+              }
+            }
+          } else {
+            state.targetRoomMeta = null;
           }
+          await startRouteFindingToBuilding(payload.targetCampusId, { snapStage: 2 });
+          const destText = payload.roomQuery
+            ? `${payload.targetBuildingName} ${payload.roomQuery}`
+            : payload.targetBuildingName;
+          showToast(
+            `🌳 [${destText}]까지 야외 보행로 안내를 시작합니다. 도착 시 도식화 실내 지도로 이어집니다.`
+          );
         },
       });
       window.panelMapIndoor = panelMapIndoor;

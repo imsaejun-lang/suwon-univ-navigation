@@ -32,6 +32,9 @@
     '고운기숙사 B동': 'dormitory_b',
     '고운기숙사 C동': 'dormitory_c',
     음악테크놀로지대학: 'music_college',
+    '복지관(아마랜스홀)': 'amaranth_hall',
+    '복지관 (아마랜스홀)': 'amaranth_hall',
+    '수원대학교 복지관': 'amaranth_hall',
     ACE교육관: 'lecture_hall',
     경영공학대학: 'global_business',
     대학본부: 'main_building',
@@ -60,12 +63,13 @@
 
   const _basisCache = {};
 
-  // 전 화면(도식화 프로토타입 / 전 건물 도식화 / 원본 도면 / 레거시) 공유 실내 GPS 상태
+  // 전 화면(전 건물 도식화 / 원본 도면) 공유 실내 GPS 상태
   const sharedState = {
-    lastRawGps: null, // { lat, lng, accuracy, heading, timestamp }
+    lastRawGps: null, // { lat, lng, accuracy, heading, speed, timestamp }
     offsetsByBuilding: {}, // { [buildingId]: { offsetLat, offsetLng, calibratedAt, anchorRoomLabel } }
     confirmedByBuilding: {}, // { [buildingId]: { floorId, roomId, roomNumber, roomName, confirmedAt } }
     smoothedPos: {}, // { [key]: { x, y } }
+    motionState: {}, // { [key]: { anchorLat, anchorLng, lockedX, lockedY, lockedKind, lockedId, isStationary, outStreak, lastTs } }
   };
 
   function toMeters(lat, lng, refLat, refLng) {
@@ -235,17 +239,158 @@
     Object.keys(sharedState.smoothedPos).forEach((k) => {
       if (k.startsWith(bid + ':')) delete sharedState.smoothedPos[k];
     });
+    Object.keys(sharedState.motionState).forEach((k) => {
+      if (k.startsWith(bid + ':')) delete sharedState.motionState[k];
+    });
   }
 
   function recordRawGps(gps) {
     if (!gps || !Number.isFinite(gps.lat) || !Number.isFinite(gps.lng)) return;
+    const rawSpeed =
+      gps.speed !== null && gps.speed !== undefined && !Number.isNaN(Number(gps.speed))
+        ? Math.max(0, Number(gps.speed))
+        : null;
     sharedState.lastRawGps = {
       lat: gps.lat,
       lng: gps.lng,
-      accuracy: gps.accuracy || 15,
+      accuracy: Number.isFinite(gps.accuracy) ? gps.accuracy : 15,
       heading: typeof gps.heading === 'number' && !Number.isNaN(gps.heading) ? gps.heading : 0,
+      speed: rawSpeed,
       timestamp: gps.timestamp || Date.now(),
     };
+  }
+
+  /**
+   * 2D 폴리곤 내부 포함 여부 검사 (실내 호실/섹터 영역 흡착용)
+   */
+  function isPointInPoly2D(px, py, poly) {
+    if (!Array.isArray(poly) || poly.length < 3) return false;
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0];
+      const yi = poly[i][1];
+      const xj = poly[j][0];
+      const yj = poly[j][1];
+      const intersect =
+        yi > py !== yj > py &&
+        px < ((xj - xi) * (py - yi)) / (yj - yi + 1e-12) + xi;
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  /**
+   * [요구사항 1] 정지 데드밴드(Deadband) 필터 평가
+   * - coords.speed가 0에 가깝거나(< 0.45 m/s), 직전 확정 GPS 좌표 대비 이동 거리가
+   *   임계값(최소 4.5m ~ accuracy*0.42) 이내면 '정지 상태'로 판정하고 마커 이동을 차단(Lock)
+   * - 1회성 실내 멀티패스 스파이크(순간 튐)도 연속 2회 이상 이탈 시에만 이동 전환
+   */
+  function evaluateStationaryDeadband(buildingId, floorId, options = {}) {
+    const key = `${buildingId}:${floorId}`;
+    const rawLat = Number.isFinite(options.rawLat)
+      ? options.rawLat
+      : sharedState.lastRawGps?.lat;
+    const rawLng = Number.isFinite(options.rawLng)
+      ? options.rawLng
+      : sharedState.lastRawGps?.lng;
+    const accuracy = Number.isFinite(options.accuracy)
+      ? options.accuracy
+      : (sharedState.lastRawGps?.accuracy || 12);
+    const speed =
+      options.speed !== null && options.speed !== undefined && !Number.isNaN(Number(options.speed))
+        ? Math.max(0, Number(options.speed))
+        : (sharedState.lastRawGps ? sharedState.lastRawGps.speed : null);
+    const nowTs = options.timestamp || Date.now();
+
+    const off = getOffset(buildingId);
+    const calLat = Number.isFinite(rawLat) ? rawLat + off.offsetLat : NaN;
+    const calLng = Number.isFinite(rawLng) ? rawLng + off.offsetLng : NaN;
+
+    const prev = sharedState.motionState[key];
+    if (options.instant || !prev || !Number.isFinite(calLat) || !Number.isFinite(calLng)) {
+      const next = {
+        anchorLat: calLat,
+        anchorLng: calLng,
+        lockedX: null,
+        lockedY: null,
+        lockedKind: null,
+        lockedId: null,
+        isStationary: false,
+        outStreak: 0,
+        lastTs: nowTs,
+      };
+      sharedState.motionState[key] = next;
+      return { isStationary: false, deltaMeters: 0, deadbandMeters: 4.5, state: next };
+    }
+
+    const dm = toMeters(calLat, calLng, prev.anchorLat, prev.anchorLng);
+    const deltaMeters = Math.hypot(dm.e, dm.n);
+    const dtSec = Math.max(0.2, (nowTs - (prev.lastTs || nowTs)) / 1000);
+    const impliedSpeed = deltaMeters / dtSec;
+
+    // 동적 데드밴드 임계값: 기본 4.5m, 실내 정확도(accuracy) 반경의 42% 비례 상한 9.5m
+    const deadbandMeters = Math.max(4.5, Math.min(9.5, accuracy * 0.42));
+    const speedIsStill =
+      speed !== null ? speed < 0.45 : impliedSpeed < 0.45;
+
+    // 1) 속도가 거의 0이고 거리 변화가 데드밴드 이내 -> 확실한 정지 상태!
+    if (speedIsStill && deltaMeters <= deadbandMeters) {
+      prev.isStationary = true;
+      prev.outStreak = 0;
+      prev.lastTs = nowTs;
+      return { isStationary: true, deltaMeters, deadbandMeters, state: prev };
+    }
+
+    // 2) 속도가 0인데 1회성 실내 GPS 튐(스파이크) 발생 -> 연속 2회 이상 이탈 확인 전까지 정지 Lock 유지
+    if (speedIsStill && prev.isStationary && deltaMeters <= deadbandMeters * 1.65) {
+      prev.outStreak = (prev.outStreak || 0) + 1;
+      prev.lastTs = nowTs;
+      if (prev.outStreak < 2) {
+        return { isStationary: true, deltaMeters, deadbandMeters, state: prev };
+      }
+    }
+
+    // 3) 실제 보행 이동 확인 -> 앵커 좌표 갱신 & 정지 잠금 해제
+    prev.anchorLat = calLat;
+    prev.anchorLng = calLng;
+    prev.isStationary = false;
+    prev.outStreak = 0;
+    prev.lockedX = null;
+    prev.lockedY = null;
+    prev.lastTs = nowTs;
+    return { isStationary: false, deltaMeters, deadbandMeters, state: prev };
+  }
+
+  /**
+   * 점 (lat, lng)에서 건물 외곽선 폴리곤까지의 최단 거리(m) 계산 (폴리곤 내부면 0 반환)
+   */
+  function distanceToBuildingPolygonMeters(lat, lng, buildingId) {
+    const poly = getBuildingPolygon(buildingId);
+    if (!Array.isArray(poly) || poly.length < 3) return Infinity;
+    // 폴리곤 내부 여부 검사 (lat/lng 기준)
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0];
+      const yi = poly[i][1];
+      const xj = poly[j][0];
+      const yj = poly[j][1];
+      const intersect =
+        yi > lng !== yj > lng &&
+        lat < ((xj - xi) * (lng - yi)) / (yj - yi + 1e-12) + xi;
+      if (intersect) inside = !inside;
+    }
+    if (inside) return 0;
+
+    let minDist = Infinity;
+    for (let i = 0; i < poly.length; i++) {
+      const a = poly[i];
+      const b = poly[(i + 1) % poly.length];
+      const ma = toMeters(a[0], a[1], lat, lng);
+      const mb = toMeters(b[0], b[1], lat, lng);
+      const proj = projectPointToSegment(0, 0, ma.e, ma.n, mb.e, mb.n);
+      if (proj.dist < minDist) minDist = proj.dist;
+    }
+    return minDist;
   }
 
   function getLastRawGps() {
@@ -386,16 +531,44 @@
   }
 
   /**
-   * [스냅 + 스무딩] IT대학 도면 좌표를 가장 가까운 복도 선분 또는 호실 중심으로 스냅하고 부드럽게 보간
+   * [스냅 + 정지 데드밴드 Lock + EMA 스무딩] IT대학 도면 좌표 보정
+   * - 정지 판정 시 현재 속한 강의실 중심 또는 가장 가까운 복도 노드로 위치 마커를 안정적으로 흡착(Lock)
+   * - 이동 중에는 EMA 저역 통과 필터로 부드러운 궤적 유지
    */
   function snapAndSmoothITPosition(indoorData, floorId, rawX, rawY, options = {}) {
-    if (!indoorData || !indoorData.nodes) return { x: rawX, y: rawY, snappedTo: 'raw' };
+    if (!indoorData || !indoorData.nodes) return { x: rawX, y: rawY, snappedTo: 'raw', isStationary: false };
+
+    const smoothKey = `it_college:${floorId}`;
+    const motion = evaluateStationaryDeadband('it_college', floorId, options);
+    const prev = sharedState.smoothedPos[smoothKey];
+
+    // 정지 상태이고 이미 흡착(Lock)된 좌표가 있으면 마커를 절대 흔들지 않고 고정 반환!
+    if (
+      motion.isStationary &&
+      motion.state &&
+      Number.isFinite(motion.state.lockedX) &&
+      Number.isFinite(motion.state.lockedY)
+    ) {
+      sharedState.smoothedPos[smoothKey] = { x: motion.state.lockedX, y: motion.state.lockedY };
+      return {
+        x: motion.state.lockedX,
+        y: motion.state.lockedY,
+        snappedTo: motion.state.lockedKind || 'locked',
+        nearestNodeId: motion.state.lockedId || null,
+        isStationary: true,
+      };
+    }
 
     const nodes = indoorData.nodes;
     const edges = indoorData.edges || [];
-    let bestPt = { x: rawX, y: rawY, dist: Infinity, kind: 'raw', nodeId: null };
+    const evalX = motion.isStationary && prev ? prev.x : rawX;
+    const evalY = motion.isStationary && prev ? prev.y : rawY;
 
-    // 1. 해당 층 복도 간선 위 수직 투영 (벽 관통 방지)
+    let bestCorridor = { x: evalX, y: evalY, dist: Infinity, kind: 'corridor', nodeId: null };
+    let bestCorridorNode = { x: evalX, y: evalY, dist: Infinity, kind: 'corridor', nodeId: null };
+    let bestRoom = { x: evalX, y: evalY, dist: Infinity, kind: 'classroom', nodeId: null };
+
+    // 1. 해당 층 복도 간선 수직 투영 + 가장 가까운 복도 노드 탐색
     for (let i = 0; i < edges.length; i++) {
       const e = edges[i];
       if (e.isVertical) continue;
@@ -403,35 +576,59 @@
       const b = nodes[e.to];
       if (!a || !b || a.floor !== floorId || b.floor !== floorId) continue;
       if (a.type !== 'corridor' && b.type !== 'corridor') continue;
-      const proj = projectPointToSegment(rawX, rawY, a.x, a.y, b.x, b.y);
-      if (proj.dist < bestPt.dist) {
-        bestPt = { x: proj.x, y: proj.y, dist: proj.dist, kind: 'corridor', nodeId: a.id };
+      const proj = projectPointToSegment(evalX, evalY, a.x, a.y, b.x, b.y);
+      if (proj.dist < bestCorridor.dist) {
+        bestCorridor = { x: proj.x, y: proj.y, dist: proj.dist, kind: 'corridor', nodeId: a.id };
       }
     }
 
-    // 2. 가장 가까운 강의실/출입구 중심과 비교 (방 내부에 서 있는 경우 방으로 스냅)
     Object.values(nodes).forEach((n) => {
       if (n.floor !== floorId) return;
-      if (n.type !== 'classroom' && n.type !== 'entrance') return;
-      const d = Math.hypot(n.x - rawX, n.y - rawY);
-      if (d < bestPt.dist * 0.92) {
-        bestPt = { x: n.x, y: n.y, dist: d, kind: n.type, nodeId: n.id };
+      const d = Math.hypot(n.x - evalX, n.y - evalY);
+      if (n.type === 'corridor' && d < bestCorridorNode.dist) {
+        bestCorridorNode = { x: n.x, y: n.y, dist: d, kind: 'corridor', nodeId: n.id };
+      }
+      if ((n.type === 'classroom' || n.type === 'entrance') && d < bestRoom.dist) {
+        bestRoom = { x: n.x, y: n.y, dist: d, kind: n.type, nodeId: n.id };
       }
     });
 
+    // 정지 상태 진입 시: 강의실 내부 반경(<= 7.5%)이면 강의실 중심, 아니면 가장 가까운 복도 노드로 강력 흡착(Lock)!
+    if (motion.isStationary && motion.state) {
+      const lockTarget =
+        bestRoom.dist <= 7.5 || bestRoom.dist < bestCorridorNode.dist * 0.92
+          ? bestRoom
+          : (bestCorridorNode.dist < 25 ? bestCorridorNode : bestCorridor);
+
+      motion.state.lockedX = lockTarget.x;
+      motion.state.lockedY = lockTarget.y;
+      motion.state.lockedKind = lockTarget.kind;
+      motion.state.lockedId = lockTarget.nodeId;
+      sharedState.smoothedPos[smoothKey] = { x: lockTarget.x, y: lockTarget.y };
+      return {
+        x: lockTarget.x,
+        y: lockTarget.y,
+        snappedTo: lockTarget.kind,
+        nearestNodeId: lockTarget.nodeId,
+        isStationary: true,
+      };
+    }
+
+    // 이동 중: 복도 중심선 또는 인접 호실로 스냅 + EMA 저역 통과 필터
+    let bestPt = bestCorridor;
+    if (bestRoom.dist < bestCorridor.dist * 0.92) {
+      bestPt = bestRoom;
+    }
+
     const targetX = bestPt.dist < 30 ? bestPt.x : rawX;
     const targetY = bestPt.dist < 30 ? bestPt.y : rawY;
-
-    const smoothKey = `it_college:${floorId}`;
-    const prev = sharedState.smoothedPos[smoothKey];
-    const alpha = options.instant ? 1 : (options.alpha || 0.36);
+    const alpha = options.instant ? 1 : (options.alpha || 0.34);
 
     let finalX = targetX;
     let finalY = targetY;
     if (prev && !options.instant) {
       const jump = Math.hypot(targetX - prev.x, targetY - prev.y);
-      // 아주 큰 점프(보정 직후 등)가 아니면 부드럽게 보간
-      const a = jump > 35 ? 0.75 : alpha;
+      const a = jump > 35 ? 0.72 : alpha;
       finalX = prev.x + (targetX - prev.x) * a;
       finalY = prev.y + (targetY - prev.y) * a;
     }
@@ -442,26 +639,65 @@
       y: finalY,
       snappedTo: bestPt.kind,
       nearestNodeId: bestPt.nodeId,
+      isStationary: false,
     };
   }
 
   /**
-   * [스냅 + 스무딩] SuwonBuildingMap 23개 전 건물 SVG 좌표를 복도 간선/섹터 중심으로 스냅 & 보간
+   * [스냅 + 정지 데드밴드 Lock + EMA 스무딩] SuwonBuildingMap 23개 전 건물 SVG 좌표 보정
+   * - 정지 판정 시 현재 속해 있는 강의실(섹터 폴리곤 내부) 중심 또는 가장 가까운 복도 노드에 위치 고정(Lock)
    */
   function snapAndSmoothPanelPosition(buildingId, floorData, rawX, rawY, options = {}) {
-    if (!floorData) return { x: rawX, y: rawY, snappedTo: 'raw' };
+    if (!floorData) return { x: rawX, y: rawY, snappedTo: 'raw', isStationary: false };
 
-    let bestPt = { x: rawX, y: rawY, dist: Infinity, kind: 'raw', sectorId: null };
+    const smoothKey = `${buildingId}:${floorData.floor}`;
+    const motion = evaluateStationaryDeadband(buildingId, floorData.floor, options);
+    const prev = sharedState.smoothedPos[smoothKey];
+
+    // 이미 정지 잠금(Lock) 상태면 그대로 고정 반환 (떨림 0%)
+    if (
+      motion.isStationary &&
+      motion.state &&
+      Number.isFinite(motion.state.lockedX) &&
+      Number.isFinite(motion.state.lockedY)
+    ) {
+      sharedState.smoothedPos[smoothKey] = { x: motion.state.lockedX, y: motion.state.lockedY };
+      return {
+        x: motion.state.lockedX,
+        y: motion.state.lockedY,
+        snappedTo: motion.state.lockedKind || 'locked',
+        nearestSectorId: motion.state.lockedId || null,
+        isStationary: true,
+      };
+    }
+
+    const evalX = motion.isStationary && prev ? prev.x : rawX;
+    const evalY = motion.isStationary && prev ? prev.y : rawY;
+
+    let bestCorridor = { x: evalX, y: evalY, dist: Infinity, kind: 'corridor', sectorId: null };
+    let bestCorridorNode = { x: evalX, y: evalY, dist: Infinity, kind: 'corridor', sectorId: null };
+    let containingSector = null;
+    let bestSector = { x: evalX, y: evalY, dist: Infinity, kind: 'classroom', sectorId: null };
+
     const cg = floorData.corridorGraph;
-    if (cg && cg.nodes && Array.isArray(cg.edges)) {
-      for (let i = 0; i < cg.edges.length; i++) {
-        const e = cg.edges[i];
-        const a = cg.nodes[e.from];
-        const b = cg.nodes[e.to];
-        if (!a || !b) continue;
-        const proj = projectPointToSegment(rawX, rawY, a.x, a.y, b.x, b.y);
-        if (proj.dist < bestPt.dist) {
-          bestPt = { x: proj.x, y: proj.y, dist: proj.dist, kind: 'corridor', sectorId: null };
+    if (cg && cg.nodes) {
+      Object.values(cg.nodes).forEach((nd) => {
+        if (!nd) return;
+        const d = Math.hypot(nd.x - evalX, nd.y - evalY);
+        if (d < bestCorridorNode.dist) {
+          bestCorridorNode = { x: nd.x, y: nd.y, dist: d, kind: 'corridor', sectorId: null };
+        }
+      });
+      if (Array.isArray(cg.edges)) {
+        for (let i = 0; i < cg.edges.length; i++) {
+          const e = cg.edges[i];
+          const a = cg.nodes[e.from];
+          const b = cg.nodes[e.to];
+          if (!a || !b) continue;
+          const proj = projectPointToSegment(evalX, evalY, a.x, a.y, b.x, b.y);
+          if (proj.dist < bestCorridor.dist) {
+            bestCorridor = { x: proj.x, y: proj.y, dist: proj.dist, kind: 'corridor', sectorId: null };
+          }
         }
       }
     }
@@ -469,19 +705,53 @@
     if (Array.isArray(floorData.sectors)) {
       floorData.sectors.forEach((sec) => {
         if (!sec || sec.type === 'void' || !sec.center) return;
-        const d = Math.hypot(sec.center[0] - rawX, sec.center[1] - rawY);
-        if (d < bestPt.dist * 0.88) {
-          bestPt = { x: sec.center[0], y: sec.center[1], dist: d, kind: sec.type, sectorId: sec.id };
+        if (!containingSector && sec.polygon && isPointInPoly2D(evalX, evalY, sec.polygon)) {
+          containingSector = {
+            x: sec.center[0],
+            y: sec.center[1],
+            dist: 0,
+            kind: sec.type,
+            sectorId: sec.id,
+          };
+        }
+        const d = Math.hypot(sec.center[0] - evalX, sec.center[1] - evalY);
+        if (d < bestSector.dist) {
+          bestSector = { x: sec.center[0], y: sec.center[1], dist: d, kind: sec.type, sectorId: sec.id };
         }
       });
     }
 
+    // 정지 판정 시: 속해 있는 강의실/섹터 내부 중심 우선 흡착, 복도에 있으면 가장 가까운 복도 노드에 고정!
+    if (motion.isStationary && motion.state) {
+      const lockTarget =
+        containingSector ||
+        (bestSector.dist < bestCorridorNode.dist * 0.88 ? bestSector : bestCorridorNode);
+      const lx = Number.isFinite(lockTarget.dist) ? lockTarget.x : evalX;
+      const ly = Number.isFinite(lockTarget.dist) ? lockTarget.y : evalY;
+
+      motion.state.lockedX = lx;
+      motion.state.lockedY = ly;
+      motion.state.lockedKind = lockTarget.kind;
+      motion.state.lockedId = lockTarget.sectorId;
+      sharedState.smoothedPos[smoothKey] = { x: lx, y: ly };
+      return {
+        x: lx,
+        y: ly,
+        snappedTo: lockTarget.kind,
+        nearestSectorId: lockTarget.sectorId,
+        isStationary: true,
+      };
+    }
+
+    // 이동 중: 복도/섹터 스냅 + EMA 저역 통과 스무딩
+    let bestPt = containingSector || bestCorridor;
+    if (!containingSector && bestSector.dist < bestCorridor.dist * 0.88) {
+      bestPt = bestSector;
+    }
+
     const targetX = Number.isFinite(bestPt.dist) ? bestPt.x : rawX;
     const targetY = Number.isFinite(bestPt.dist) ? bestPt.y : rawY;
-
-    const smoothKey = `${buildingId}:${floorData.floor}`;
-    const prev = sharedState.smoothedPos[smoothKey];
-    const alpha = options.instant ? 1 : (options.alpha || 0.36);
+    const alpha = options.instant ? 1 : (options.alpha || 0.34);
 
     let finalX = targetX;
     let finalY = targetY;
@@ -491,7 +761,13 @@
     }
 
     sharedState.smoothedPos[smoothKey] = { x: finalX, y: finalY };
-    return { x: finalX, y: finalY, snappedTo: bestPt.kind, nearestSectorId: bestPt.sectorId };
+    return {
+      x: finalX,
+      y: finalY,
+      snappedTo: bestPt.kind,
+      nearestSectorId: bestPt.sectorId,
+      isStationary: false,
+    };
   }
 
   /**
@@ -557,8 +833,19 @@
       });
     }
 
-    // 스무딩 캐시도 보정된 호실 위치로 즉시 동기화
+    // 스무딩 및 정지 데드밴드 앵커도 보정된 호실 중심으로 즉시 동기화
     sharedState.smoothedPos[`it_college:${roomNode.floor}`] = { x: roomNode.x, y: roomNode.y };
+    sharedState.motionState[`it_college:${roomNode.floor}`] = {
+      anchorLat: targetGps.lat,
+      anchorLng: targetGps.lng,
+      lockedX: roomNode.x,
+      lockedY: roomNode.y,
+      lockedKind: 'classroom',
+      lockedId: roomNode.id,
+      isStationary: true,
+      outStreak: 0,
+      lastTs: Date.now(),
+    };
     sharedState.confirmedByBuilding.it_college = {
       floorId: roomNode.floor,
       roomId: roomNode.id,
@@ -592,6 +879,17 @@
     sharedState.smoothedPos[`${buildingId}:${floorData.floor}`] = {
       x: sector.center[0],
       y: sector.center[1],
+    };
+    sharedState.motionState[`${buildingId}:${floorData.floor}`] = {
+      anchorLat: targetGps.lat,
+      anchorLng: targetGps.lng,
+      lockedX: sector.center[0],
+      lockedY: sector.center[1],
+      lockedKind: sector.type || 'classroom',
+      lockedId: sector.id,
+      isStationary: true,
+      outStreak: 0,
+      lastTs: Date.now(),
     };
     sharedState.confirmedByBuilding[buildingId] = {
       floorId: floorData.floor,
@@ -634,6 +932,8 @@
     panelSvgXYToGps,
     snapAndSmoothITPosition,
     snapAndSmoothPanelPosition,
+    evaluateStationaryDeadband,
+    distanceToBuildingPolygonMeters,
     findNearestITRooms,
     findNearestPanelSectors,
     calibrateToITRoom,

@@ -540,8 +540,6 @@ class IndoorNavigator {
    * - directionMode: 'enter'  (야외 출발지 ➔ 진입 출입구 ➔ 실내 호실)
    */
   open(opts = {}) {
-    if (!this.dom.container) return;
-
     this.stopIndoorSimulation();
     this.isPickOriginMode = false;
     this.customOriginNodeId = null;
@@ -632,10 +630,12 @@ class IndoorNavigator {
     }
 
     this.isOpen = true;
-    this.dom.container.classList.remove('hidden');
-    this.syncImageAndOverlayBounds();
-    this.resetZoomPan();
-    this.populateStaticControls();
+    if (this.dom.container && !opts.headless) {
+      this.dom.container.classList.remove('hidden');
+      this.syncImageAndOverlayBounds();
+      this.resetZoomPan();
+      this.populateStaticControls();
+    }
 
     // 7) UI 모드별 요소 표시/숨김 동기화
     if (this.dom.entranceBar) {
@@ -1216,7 +1216,11 @@ class IndoorNavigator {
         targetFloor,
         rawMapped.x,
         rawMapped.y,
-        options
+        {
+          ...options,
+          rawLat: lat,
+          rawLng: lng,
+        }
       );
       x = snapped.x;
       y = snapped.y;

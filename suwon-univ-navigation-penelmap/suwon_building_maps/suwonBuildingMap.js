@@ -646,10 +646,13 @@
           appendSelectedLabel(gLabels, sec);
         } else if (sec.type === 'void' && sec.shortLabel && b.w > 40 && b.h > 22) {
           gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + 4, 'text-anchor': 'middle', 'font-size': Math.min(13, b.w * 0.14).toFixed(1), 'font-weight': 700, fill: '#94a3b8', 'letter-spacing': 1.2, 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, sec.shortLabel));
-        } else if ((sec.type === 'office' || sec.type === 'lounge' || sec.type === 'auditorium' || sec.type === 'facility') && sec.shortLabel && b.w >= 28 && b.h >= 18) {
-          gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + 3.5, 'text-anchor': 'middle', 'font-size': Math.max(8, Math.min(10.5, b.w * 0.13)).toFixed(1), 'font-weight': 600, fill: '#334155', stroke: '#ffffff', 'stroke-width': 2, 'paint-order': 'stroke', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, sec.shortLabel));
-        } else if (sec.type === 'classroom' && opts.showRoomLabels && sec.roomNumber && b.w >= 24 && b.h >= 16) {
-          gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + 3.5, 'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': 600, fill: '#475569', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, sec.roomNumber));
+        } else if ((sec.type === 'office' || sec.type === 'lounge' || sec.type === 'auditorium' || sec.type === 'facility') && (sec.shortLabel || (opts.showRoomLabels && sec.roomNumber)) && b.w >= 24 && b.h >= 16) {
+          var officeTxt = sec.shortLabel || sec.roomNumber;
+          gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + 3.5, 'text-anchor': 'middle', 'font-size': Math.max(8.5, Math.min(11, b.w * 0.14)).toFixed(1), 'font-weight': 700, fill: '#334155', stroke: '#ffffff', 'stroke-width': 2.2, 'paint-order': 'stroke', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, officeTxt));
+        } else if (sec.type === 'classroom' && opts.showRoomLabels && (sec.roomNumber || sec.shortLabel) && b.w >= 20 && b.h >= 14) {
+          var roomLbl = sec.roomNumber || sec.shortLabel;
+          var roomFs = Math.max(9.5, Math.min(12.5, b.w * 0.16));
+          gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + roomFs * 0.35, 'text-anchor': 'middle', 'font-size': roomFs.toFixed(1), 'font-weight': 700, fill: '#334155', stroke: '#ffffff', 'stroke-width': 2.4, 'paint-order': 'stroke', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, roomLbl));
         }
       })(fl.sectors[i], i);
     }

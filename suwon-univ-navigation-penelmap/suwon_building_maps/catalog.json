@@ -1442,7 +1442,7 @@
       "id": "amaranth_hall",
       "dir": "22_amaranth_hall",
       "campusNo": "23",
-      "name": "복지관 (아마랜스홀)",
+      "name": "복지관(아마랜스홀)",
       "englishName": "Amaranth Hall (Welfare Building)",
       "dataPath": "22_amaranth_hall/data.json",
       "floorOrder": [
