@@ -428,27 +428,58 @@
   <!-- =======================================================================
        [단일 실내 내비게이션] 전 건물(23개동) 도식화 실내지도 · 통합 검색 · 호실 선택
        ======================================================================= -->
-  <section id="panelMapOverlay" class="pm-overlay hidden" role="dialog" aria-modal="true"
-    aria-label="수원대학교 도식화 실내지도">
+  <section id="panelMapOverlay" class="pm-overlay hidden" role="dialog" aria-modal="true" aria-label="수원대학교 도식화 실내지도">
     <div class="pm-shell pm-unified-shell">
       <!-- 1. 상단 헤더: 뒤로가기 + 캠퍼스 전체 통합 검색창 (현재 건물 호실 + 타 건물/호실 전체 검색) -->
       <header class="pm-header pm-search-header">
         <button type="button" id="pmBackBtn" class="pm-back-btn pm-back-icon-only" title="야외 지도로 돌아가기"
           aria-label="야외 지도로 돌아가기">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="19" y1="12" x2="5" y2="12"></line>
             <polyline points="12 19 5 12 12 5"></polyline>
           </svg>
         </button>
 
-        <div class="pm-unified-search-box" id="pmSearchBox">
-          <span class="pm-search-icon" aria-hidden="true">🔍</span>
-          <input type="search" id="pmSearchInput" class="pm-unified-search-input"
-            placeholder="건물 · 강의실 통합 검색 (예: 301호, 경상관 205호)" autocomplete="off"
-            aria-label="캠퍼스 전체 건물 및 강의실 통합 검색" />
-          <button type="button" id="pmSearchClearBtn" class="pm-search-clear-btn hidden" aria-label="검색어 지우기">✕</button>
+        <div class="pm-header-search-area" id="pmHeaderSearchArea">
+          <!-- 평소 상태: 단일 통합 검색창 1줄 -->
+          <div class="pm-unified-search-box" id="pmSearchBox">
+            <span class="pm-search-icon" aria-hidden="true">🔍</span>
+            <input type="search" id="pmSearchInput" class="pm-unified-search-input"
+              placeholder="건물 · 강의실 통합 검색 (예: 301호, 경상관 205호)" autocomplete="off" aria-label="캠퍼스 전체 건물 및 강의실 통합 검색" />
+            <button type="button" id="pmSearchClearBtn" class="pm-search-clear-btn hidden" aria-label="검색어 지우기">✕</button>
+          </div>
 
-          <!-- 통합 검색 자동완성 결과 드롭다운 -->
+          <!-- 출발/도착 선택 시 동적 전환: 2단 출발·도착 검색창 + 우측 [↑↓] 전환 버튼 -->
+          <div class="pm-dual-search-box hidden" id="pmDualSearchBox" role="group" aria-label="출발지 및 도착지 검색">
+            <div class="pm-ds-fields">
+              <div class="pm-ds-row start-row">
+                <span class="pm-ds-dot start" aria-hidden="true"></span>
+                <input type="search" id="pmStartSearchInput" class="pm-ds-input"
+                  placeholder="출발지 입력 또는 지도에서 선택" autocomplete="off" aria-label="출발지 건물 또는 호실 검색" />
+                <button type="button" id="pmStartClearBtn" class="pm-ds-clear hidden" aria-label="출발지 지우기">✕</button>
+              </div>
+              <div class="pm-ds-divider" aria-hidden="true"></div>
+              <div class="pm-ds-row end-row">
+                <span class="pm-ds-dot end" aria-hidden="true"></span>
+                <input type="search" id="pmEndSearchInput" class="pm-ds-input"
+                  placeholder="도착지 입력 또는 지도에서 선택" autocomplete="off" aria-label="도착지 건물 또는 호실 검색" />
+                <button type="button" id="pmEndClearBtn" class="pm-ds-clear hidden" aria-label="도착지 지우기">✕</button>
+              </div>
+            </div>
+            <button type="button" id="pmSwapEndpointsBtn" class="pm-ds-swap-btn"
+              title="출발지와 도착지 바꾸기" aria-label="출발지와 도착지 바꾸기">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M8 18V6"></path>
+                <path d="M4 10l4-4 4 4"></path>
+                <path d="M16 6v12"></path>
+                <path d="M12 14l4 4 4-4"></path>
+              </svg>
+            </button>
+          </div>
+
+          <!-- 통합 검색 자동완성 결과 드롭다운 (단일 / 출발 / 도착 공용) -->
           <div id="pmSearchDropdown" class="pm-search-dropdown hidden" role="listbox" aria-label="통합 검색 결과"></div>
         </div>
       </header>
@@ -548,15 +579,16 @@
 
           <!-- 7. 경로 생성 시 노출되는 슬라이드 바텀 시트 (드래그/탭 접기·펼치기) -->
           <div id="pmRouteControlBar" class="pm-route-control-bar pm-route-sheet hidden" aria-label="실내 경로 옵션 및 시뮬레이션">
-            <div id="pmRouteSheetHandle" class="pm-rcb-handle-area" role="button" tabindex="0"
-              aria-expanded="true" aria-label="경로 패널 접기 또는 펼치기">
+            <div id="pmRouteSheetHandle" class="pm-rcb-handle-area" role="button" tabindex="0" aria-expanded="true"
+              aria-label="경로 패널 접기 또는 펼치기">
               <span class="pm-rcb-handle-pill" aria-hidden="true"></span>
             </div>
 
             <div id="pmRouteSheetHeader" class="pm-rcb-top">
               <strong id="pmRouteSummaryText" class="pm-rcb-title">3F 301호 → 2F 203호</strong>
               <div id="pmRouteFloorChips" class="pm-route-floor-chips"></div>
-              <button type="button" id="pmClearRouteBtn" class="pm-rcb-clear" title="경로 초기화" aria-label="경로 초기화">✕</button>
+              <button type="button" id="pmClearRouteBtn" class="pm-rcb-clear" title="경로 초기화"
+                aria-label="경로 초기화">✕</button>
             </div>
 
             <div id="pmRouteSheetBody" class="pm-rcb-body">
@@ -564,11 +596,13 @@
 
               <!-- 층간 이동 시 표시되는 [🪜 계단 경로] / [🛗 엘리베이터 경로] 스위치 (같은 층 이동 시 자동 숨김) -->
               <div id="pmTransitSwitchRow" class="pm-transit-switch-row" role="tablist" aria-label="층간 이동 수단 선택">
-                <button type="button" id="pmModeStairsBtn" class="pm-transit-btn" data-mode="stairs" role="tab" aria-selected="false">
+                <button type="button" id="pmModeStairsBtn" class="pm-transit-btn" data-mode="stairs" role="tab"
+                  aria-selected="false">
                   <span>🪜 계단 경로</span>
                   <strong id="pmModeStairsEta" class="pm-transit-eta">2분</strong>
                 </button>
-                <button type="button" id="pmModeElevatorBtn" class="pm-transit-btn active" data-mode="elevator" role="tab" aria-selected="true">
+                <button type="button" id="pmModeElevatorBtn" class="pm-transit-btn active" data-mode="elevator"
+                  role="tab" aria-selected="true">
                   <span>🛗 엘리베이터 경로</span>
                   <strong id="pmModeElevatorEta" class="pm-transit-eta">3분</strong>
                 </button>
@@ -813,7 +847,7 @@
   <script src="js/indoorGpsEngine.js"></script>
   <script src="js/indoorData.js"></script>
   <script src="js/indoorNavigator.js"></script>
-  <script src="suwon-univ-navigation-penelmap/suwon_building_maps/suwonBuildingMap.js"></script>
+  <script src="suwon-univ-navigation-penelmap/suwon_building_maps_revised/suwonBuildingMap.js"></script>
   <script src="js/panelMapIndoor.js"></script>
   <script src="js/app.js"></script>
 </body>

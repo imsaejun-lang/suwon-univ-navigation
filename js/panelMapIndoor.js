@@ -8,7 +8,7 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_BASE_URL = './suwon-univ-navigation-penelmap/suwon_building_maps';
+  const DEFAULT_BASE_URL = './suwon-univ-navigation-penelmap/suwon_building_maps_revised';
 
   const CAMPUS_TO_PANEL_ID = {
     humanities_college: 'humanities_college',
@@ -104,14 +104,17 @@
       this.curData = null;
       this.curFloor = null;
 
-      // 출발/도착 및 경로 상태
+      // 출발/도착 및 경로 상태 (단일 ➔ 2단 검색창 동적 전환 및 [↑↓] 스왑 공용 엔드포인트 모델)
       this.startId = null;
       this.endId = null;
+      this.originEndpoint = null; // { buildingId, buildingName, sectorId, floorId, sectorLabel, roomQuery, label }
+      this.destEndpoint = null;
+      this.activeSearchTarget = 'unified'; // 'unified' | 'start' | 'end'
       this.curRoute = null;
       this.dualPanelRoutes = { stairs: null, elevator: null };
       this.routeMode = 'elevator'; // 'stairs' | 'elevator'
       this.popoverSector = null;
-      this.pendingCrossBuilding = null; // { targetPanelId, targetCampusId, targetBuildingName, roomQuery, floorId }
+      this.pendingCrossBuilding = null; // { targetPanelId, targetCampusId, targetBuildingName, roomQuery, floorId, sectorId }
 
       // 타 건물(22개동)용 시뮬레이션 상태
       this.panelSimTimer = null;
@@ -195,11 +198,18 @@
       this.dom.overlay = document.getElementById('panelMapOverlay');
       if (!this.dom.overlay) return;
 
-      // 상단 헤더 & 캠퍼스 통합 검색창
+      // 상단 헤더 & 동적 단일/2단 검색창 (+ 우측 [↑↓] 스왑 버튼)
       this.dom.backBtn = document.getElementById('pmBackBtn');
+      this.dom.headerSearchArea = document.getElementById('pmHeaderSearchArea');
       this.dom.searchBox = document.getElementById('pmSearchBox');
       this.dom.searchInput = document.getElementById('pmSearchInput');
       this.dom.searchClearBtn = document.getElementById('pmSearchClearBtn');
+      this.dom.dualSearchBox = document.getElementById('pmDualSearchBox');
+      this.dom.startSearchInput = document.getElementById('pmStartSearchInput');
+      this.dom.startClearBtn = document.getElementById('pmStartClearBtn');
+      this.dom.endSearchInput = document.getElementById('pmEndSearchInput');
+      this.dom.endClearBtn = document.getElementById('pmEndClearBtn');
+      this.dom.swapEndpointsBtn = document.getElementById('pmSwapEndpointsBtn');
       this.dom.searchDropdown = document.getElementById('pmSearchDropdown');
 
       // 현재 건물명 & 층 선택 바
@@ -268,17 +278,19 @@
         this.dom.backBtn.addEventListener('click', () => this.close());
       }
 
-      // 1) 상단 통합 검색창 이벤트
+      // 1) 상단 통합 검색창(단일) 및 동적 2단 출발·도착 검색창 이벤트
       if (this.dom.searchInput) {
         this.dom.searchInput.addEventListener('input', () => {
+          this.activeSearchTarget = 'unified';
           const val = this.dom.searchInput.value;
           if (this.dom.searchClearBtn) {
             this.dom.searchClearBtn.classList.toggle('hidden', !val.trim());
           }
-          this.handleUnifiedSearchInput(val);
+          this.handleUnifiedSearchInput(val, 'unified');
         });
         this.dom.searchInput.addEventListener('focus', () => {
-          this.handleUnifiedSearchInput(this.dom.searchInput.value);
+          this.activeSearchTarget = 'unified';
+          this.handleUnifiedSearchInput(this.dom.searchInput.value, 'unified');
         });
         this.dom.searchInput.addEventListener('keydown', (e) => {
           if (e.key === 'Escape') {
@@ -303,10 +315,110 @@
         });
       }
 
+      // 1-b) 2단 출발지 입력창
+      if (this.dom.startSearchInput) {
+        this.dom.startSearchInput.addEventListener('focus', () => {
+          this.activeSearchTarget = 'start';
+          const curVal = this.dom.startSearchInput.value.trim();
+          const curLabel = this.originEndpoint ? this.originEndpoint.label : '';
+          if (curVal && curVal === curLabel) {
+            try {
+              this.dom.startSearchInput.select();
+            } catch (err) {}
+            this.handleUnifiedSearchInput('', 'start');
+          } else {
+            this.handleUnifiedSearchInput(curVal, 'start');
+          }
+        });
+        this.dom.startSearchInput.addEventListener('input', () => {
+          this.activeSearchTarget = 'start';
+          const val = this.dom.startSearchInput.value;
+          if (this.dom.startClearBtn) {
+            this.dom.startClearBtn.classList.toggle('hidden', !val.trim());
+          }
+          this.handleUnifiedSearchInput(val, 'start');
+        });
+        this.dom.startSearchInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            this.closeSearchDropdown();
+            this.dom.startSearchInput.blur();
+            this.updateSearchHeaderMode({ forceSyncInputs: true });
+          } else if (e.key === 'Enter') {
+            const firstItem = this.dom.searchDropdown?.querySelector('.pm-sd-item');
+            if (firstItem) {
+              e.preventDefault();
+              firstItem.click();
+            }
+          }
+        });
+      }
+
+      if (this.dom.startClearBtn) {
+        this.dom.startClearBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.clearSingleEndpoint('start');
+        });
+      }
+
+      // 1-c) 2단 도착지 입력창
+      if (this.dom.endSearchInput) {
+        this.dom.endSearchInput.addEventListener('focus', () => {
+          this.activeSearchTarget = 'end';
+          const curVal = this.dom.endSearchInput.value.trim();
+          const curLabel = this.destEndpoint ? this.destEndpoint.label : '';
+          if (curVal && curVal === curLabel) {
+            try {
+              this.dom.endSearchInput.select();
+            } catch (err) {}
+            this.handleUnifiedSearchInput('', 'end');
+          } else {
+            this.handleUnifiedSearchInput(curVal, 'end');
+          }
+        });
+        this.dom.endSearchInput.addEventListener('input', () => {
+          this.activeSearchTarget = 'end';
+          const val = this.dom.endSearchInput.value;
+          if (this.dom.endClearBtn) {
+            this.dom.endClearBtn.classList.toggle('hidden', !val.trim());
+          }
+          this.handleUnifiedSearchInput(val, 'end');
+        });
+        this.dom.endSearchInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            this.closeSearchDropdown();
+            this.dom.endSearchInput.blur();
+            this.updateSearchHeaderMode({ forceSyncInputs: true });
+          } else if (e.key === 'Enter') {
+            const firstItem = this.dom.searchDropdown?.querySelector('.pm-sd-item');
+            if (firstItem) {
+              e.preventDefault();
+              firstItem.click();
+            }
+          }
+        });
+      }
+
+      if (this.dom.endClearBtn) {
+        this.dom.endClearBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.clearSingleEndpoint('end');
+        });
+      }
+
+      // 1-d) 출발 ↔ 도착 전환([↑↓]) 버튼
+      if (this.dom.swapEndpointsBtn) {
+        this.dom.swapEndpointsBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.swapEndpoints();
+        });
+      }
+
       // 드롭다운 및 팝오버 바깥 클릭 시 자동 닫기
       this.dom.overlay.addEventListener('click', (e) => {
-        if (this.dom.searchBox && !this.dom.searchBox.contains(e.target)) {
+        const searchContainer = this.dom.headerSearchArea || this.dom.searchBox;
+        if (searchContainer && !searchContainer.contains(e.target)) {
           this.closeSearchDropdown();
+          this.updateSearchHeaderMode({ forceSyncInputs: true });
         }
         if (
           this.dom.popover &&
@@ -854,6 +966,8 @@
         if (options.browseOnly) {
           this.startId = null;
           this.endId = null;
+          this.originEndpoint = null;
+          this.destEndpoint = null;
           this.curRoute = null;
           if (options.roomQuery) {
             const matched = this.findSectorInBuilding(this.curData, options.roomQuery, options.floorId);
@@ -862,6 +976,7 @@
               this.curFloor = matched.floor;
             }
           }
+          this.updateSearchHeaderMode({ forceSyncInputs: true });
           this.updateGuideHintBanner();
           this.updateRouteControlBarUI();
           this.renderFloor();
@@ -983,6 +1098,10 @@
         this._usingPanelFallbackRoute = false;
         this.startId = null;
         this.endId = null;
+        if (!options.preserveEndpoints) {
+          this.originEndpoint = null;
+          this.destEndpoint = null;
+        }
         this.curRoute = null;
         this.dualPanelRoutes = { stairs: null, elevator: null };
         this.resetViewTransform();
@@ -994,7 +1113,7 @@
           this.dom.buildingBadge.textContent = `🏢 ${data.name}`;
         }
         if (this.dom.searchInput) {
-          this.dom.searchInput.placeholder = `${data.name} · 건물·강의실 통합 검색 (예: 301호, 경상관 205호)`;
+          this.dom.searchInput.placeholder = `${this.getShortBuildingName(data.name)} · 건물·강의실 통합 검색 (예: 301호, 경상관 205호)`;
         }
 
         const fids = global.SuwonBuildingMap.getFloorIds(data);
@@ -1006,16 +1125,18 @@
         // A. IT대학: IndoorNavigator 단일 엔진과 연동
         if (this.nav && data.buildingId === 'it_college') {
           if (options.browseOnly) {
-            // 출발지 없는 단순 열람 모드: 호실 클릭으로 자유롭게 출발/도착 지정
+            // 출발지 없는 단순 열람 모드: 호실 클릭으로 자유롭게 출발/도착 지정 (단일 검색창 유지)
             this.curFloor = initialFloor;
+            let matched = null;
             if (options.roomQuery) {
-              const matched = this.findSectorInBuilding(data, options.roomQuery, options.floorId);
+              matched = this.findSectorInBuilding(data, options.roomQuery, options.floorId);
               if (matched) {
                 this.endId = matched.id;
                 this.curFloor = matched.floor;
               }
             }
             this.renderFloorPills(fids);
+            this.updateSearchHeaderMode({ forceSyncInputs: true });
             this.updateRouteControlBarUI();
             this.updateGuideHintBanner();
             this.renderFloor();
@@ -1052,7 +1173,7 @@
           return;
         }
 
-        // B. 타 건물(22개동): 검색 호실 강조 및 야외 진입 출입구 자동 출발 매칭
+        // B. 전 건물(22개동): 검색 호실 강조 및 야외 진입 출입구 자동 출발 매칭
         let matchedTarget = null;
         if (options.roomQuery) {
           matchedTarget = this.findSectorInBuilding(data, options.roomQuery, options.floorId);
@@ -1067,22 +1188,28 @@
           matchedEntrance = this.findNearestEntranceSector(data, options.approachLat, options.approachLng);
           if (matchedEntrance) {
             this.startId = matchedEntrance.id;
+            this.originEndpoint = this.makeEndpointFromSector(data, matchedEntrance);
             initialFloor = matchedEntrance.floor;
+          }
+          if (matchedTarget) {
+            this.destEndpoint = this.makeEndpointFromSector(data, matchedTarget);
           }
         }
 
         this.curFloor = initialFloor;
         this.renderFloorPills(fids);
+        this.updateSearchHeaderMode({ forceSyncInputs: true });
 
         if (this.startId && this.endId && this.startId !== this.endId) {
           this.computePanelDualRoutesAndRender();
-          this.notify(`🚪 [${matchedEntrance.floor}] ${matchedEntrance.name || '진입 출입구'}에서 목적지까지 실내 경로를 안내합니다.`);
+          this.notify(`🚪 [${matchedEntrance.floor}] ${this.formatSectorLabel(matchedEntrance)}에서 목적지까지 실내 경로를 안내합니다.`);
         } else {
           this.updateRouteControlBarUI();
           this.updateGuideHintBanner();
           this.renderFloor();
           if (matchedEntrance) {
-            this.notify(`🚪 진입 출입구 [${matchedEntrance.floor}] ${matchedEntrance.name || '출입구'}가 출발지로 자동 설정되었습니다.`);
+            const floorHintText = options.floorId ? ` ${options.floorId} 도면에서 도착할 호실을 선택하세요.` : '';
+            this.notify(`🚪 진입 출입구 [${matchedEntrance.floor}] ${this.formatSectorLabel(matchedEntrance)}가 출발지로 자동 설정되었습니다.${floorHintText}`);
           } else if (matchedTarget) {
             this.notify(`📍 [${matchedTarget.floor}] ${this.formatSectorLabel(matchedTarget)} 위치를 표시했습니다.`);
           }
@@ -1120,8 +1247,10 @@
         const flSecs = global.SuwonBuildingMap.listSectors(data, desiredFloor, { excludeVoids: true });
         found =
           flSecs.find((s) => {
-            const hay = `${s.name || ''} ${s.shortLabel || ''}`.toLowerCase().replace(/\s+/g, '');
-            return hay.includes(normQ) && !hay.includes('공간' + normQ);
+            const nm1 = String(s.name || '').toLowerCase().replace(/\s+/g, '');
+            const nm2 = String(s.shortLabel || '').toLowerCase().replace(/\s+/g, '');
+            const matchField = (txt) => txt && txt.includes(normQ) && !txt.includes('공간' + normQ);
+            return matchField(nm1) || matchField(nm2);
           }) || null;
       } else if (!found) {
         found = global.SuwonBuildingMap.findSector(data, query);
@@ -1129,17 +1258,68 @@
       return found;
     }
 
-    findNearestEntranceSector(data, approachLat, approachLng) {
+    findNearestEntranceSector(data, approachLat, approachLng, excludeSectorId = null) {
       if (!data) return null;
       const allSectors = global.SuwonBuildingMap.listSectors(data, null, { excludeVoids: true });
-      const entrances = allSectors.filter((s) => s.type === 'entrance' && s.corridorNodeId && s.center);
-      const pool = entrances.length
-        ? entrances
-        : allSectors.filter((s) => s.floor === '1F' && s.corridorNodeId && s.center);
+      const fids = global.SuwonBuildingMap.getFloorIds(data);
+      const groundFloor = fids.includes('1F') ? '1F' : fids[0];
 
+      const filterExcluded = (list) =>
+        excludeSectorId ? list.filter((s) => s.id !== excludeSectorId) : list;
+
+      let pool = filterExcluded(
+        allSectors.filter((s) => s.type === 'entrance' && s.corridorNodeId && s.center)
+      );
+      if (!pool.length) {
+        pool = filterExcluded(
+          allSectors.filter(
+            (s) =>
+              s.floor === groundFloor &&
+              s.corridorNodeId &&
+              s.center &&
+              /출입구|로비|현관|안내|정문|입구|홀/i.test(String(s.name || ''))
+          )
+        );
+      }
+      if (!pool.length) {
+        pool = filterExcluded(
+          allSectors.filter(
+            (s) =>
+              s.floor === groundFloor &&
+              s.corridorNodeId &&
+              s.center &&
+              s.type !== 'stairs' &&
+              s.type !== 'elevator' &&
+              s.type !== 'restroom_men' &&
+              s.type !== 'restroom_women'
+          )
+        );
+      }
+      if (!pool.length) {
+        pool = allSectors.filter((s) => s.floor === groundFloor && s.corridorNodeId && s.center);
+      }
       if (!pool.length) return null;
+
       if (!Number.isFinite(approachLat) || !Number.isFinite(approachLng) || !global.IndoorGpsEngine) {
-        return pool.find((s) => s.floor === '1F') || pool[0];
+        // 접근 GPS가 없는 경우 1F 정면(하단 중앙)에 가장 가까운 연결 출입구/로비 섹터 우선
+        const gFl = global.SuwonBuildingMap.getFloor(data, groundFloor);
+        if (gFl && global.IndoorGpsEngine) {
+          const b = global.IndoorGpsEngine.getFloorShellBounds(gFl);
+          const frontX = (b.minX + b.maxX) / 2;
+          const frontY = b.maxY;
+          let best = pool[0];
+          let bestD = Infinity;
+          pool.forEach((sec) => {
+            const bonus = sec.type === 'entrance' ? 0.5 : 1.0;
+            const d = Math.hypot(sec.center[0] - frontX, sec.center[1] - frontY) * bonus;
+            if (d < bestD) {
+              bestD = d;
+              best = sec;
+            }
+          });
+          return best;
+        }
+        return pool.find((s) => s.floor === groundFloor) || pool[0];
       }
 
       let best = pool[0];
@@ -1148,13 +1328,314 @@
         const fl = global.SuwonBuildingMap.getFloor(data, sec.floor);
         if (!fl) return;
         const mapped = global.IndoorGpsEngine.gpsToPanelSvgXY(data.buildingId, fl, approachLat, approachLng);
-        const d = Math.hypot(sec.center[0] - mapped.x, sec.center[1] - mapped.y) * (sec.floor === '1F' ? 0.85 : 1.0);
+        const d = Math.hypot(sec.center[0] - mapped.x, sec.center[1] - mapped.y) * (sec.floor === groundFloor ? 0.85 : 1.0);
         if (d < bestDist) {
           bestDist = d;
           best = sec;
         }
       });
       return best;
+    }
+
+    // =========================================================================
+    // [요구사항 1] 동적 단일 ➔ 2단 출발·도착 검색창 & [↑↓] 전환 엔진
+    // =========================================================================
+    getShortBuildingName(rawName) {
+      return String(rawName || '')
+        .replace(/\s*\([^)]*\)\s*/g, '')
+        .trim();
+    }
+
+    makeEndpointFromSector(data, sec, fallbackLabel = '') {
+      if (!data) return null;
+      const shortBldg = this.getShortBuildingName(data.name);
+      if (!sec) {
+        return {
+          buildingId: data.buildingId,
+          buildingName: data.name,
+          sectorId: null,
+          floorId: null,
+          sectorLabel: fallbackLabel || '',
+          roomQuery: fallbackLabel || null,
+          label: fallbackLabel ? `${shortBldg} ${fallbackLabel}` : shortBldg,
+        };
+      }
+      const secLbl = this.formatSectorLabel(sec);
+      const fl = sec.floor || '';
+      const cleanSecLbl = secLbl.startsWith(fl + ' ') ? secLbl.slice(fl.length + 1) : secLbl;
+      return {
+        buildingId: data.buildingId,
+        buildingName: data.name,
+        sectorId: sec.id,
+        floorId: fl,
+        sectorLabel: cleanSecLbl,
+        roomQuery: sec.roomNumber || cleanSecLbl,
+        label: `${shortBldg} ${fl ? fl + ' ' : ''}${cleanSecLbl}`.trim(),
+      };
+    }
+
+    makeEndpointFromBuildingMeta(buildingId, buildingName, opts = {}) {
+      const shortBldg = this.getShortBuildingName(buildingName || buildingId);
+      const fl = opts.floorId ? String(opts.floorId).toUpperCase() : null;
+      const rq = opts.roomQuery ? String(opts.roomQuery).trim() : null;
+      const parts = [shortBldg];
+      if (fl && (!rq || !rq.toUpperCase().startsWith(fl))) parts.push(fl);
+      if (rq) parts.push(rq);
+      return {
+        buildingId,
+        buildingName: buildingName || buildingId,
+        sectorId: opts.sectorId || null,
+        floorId: fl,
+        sectorLabel: rq || '',
+        roomQuery: rq,
+        label: parts.join(' '),
+      };
+    }
+
+    updateSearchHeaderMode(options = {}) {
+      const isDual = Boolean(this.originEndpoint || this.destEndpoint);
+      if (this.dom.searchBox) {
+        this.dom.searchBox.classList.toggle('hidden', isDual);
+      }
+      if (this.dom.dualSearchBox) {
+        this.dom.dualSearchBox.classList.toggle('hidden', !isDual);
+      }
+
+      if (!isDual) {
+        this.activeSearchTarget = 'unified';
+        return;
+      }
+
+      const activeEl = document.activeElement;
+      if (this.dom.startSearchInput && (options.forceSyncInputs || activeEl !== this.dom.startSearchInput)) {
+        const sVal = this.originEndpoint ? this.originEndpoint.label : '';
+        this.dom.startSearchInput.value = sVal;
+        if (this.dom.startClearBtn) {
+          this.dom.startClearBtn.classList.toggle('hidden', !sVal);
+        }
+      }
+      if (this.dom.endSearchInput && (options.forceSyncInputs || activeEl !== this.dom.endSearchInput)) {
+        const eVal = this.destEndpoint ? this.destEndpoint.label : '';
+        this.dom.endSearchInput.value = eVal;
+        if (this.dom.endClearBtn) {
+          this.dom.endClearBtn.classList.toggle('hidden', !eVal);
+        }
+      }
+    }
+
+    clearSingleEndpoint(which) {
+      this.closeSearchDropdown();
+      this.closeSectorPopover();
+      this.stopPanelSimulation();
+      if (this.nav && (this.nav.isSimulating || this.nav.simPhase === 'waiting_floor_change')) {
+        this._suppressSharedSync = true;
+        this.nav.stopIndoorSimulation();
+        this._suppressSharedSync = false;
+      }
+
+      if (which === 'start') {
+        this.originEndpoint = null;
+        this.startId = null;
+        if (this.dom.startSearchInput) this.dom.startSearchInput.value = '';
+        if (this.dom.startClearBtn) this.dom.startClearBtn.classList.add('hidden');
+      } else {
+        this.destEndpoint = null;
+        this.endId = null;
+        this.pendingCrossBuilding = null;
+        this.updateCrossBuildingBanner();
+        if (this.dom.endSearchInput) this.dom.endSearchInput.value = '';
+        if (this.dom.endClearBtn) this.dom.endClearBtn.classList.add('hidden');
+      }
+
+      this.curRoute = null;
+      this.dualPanelRoutes = { stairs: null, elevator: null };
+      if (this.nav) this.nav.dualRoutes = { elevator: null, stairs: null };
+
+      if (!this.originEndpoint && !this.destEndpoint) {
+        this.clearSelection();
+        return;
+      }
+
+      this.updateSearchHeaderMode({ forceSyncInputs: true });
+      this.updateGuideHintBanner();
+      this.updateRouteControlBarUI();
+      this.renderFloor();
+
+      if (which === 'start' && this.dom.startSearchInput) {
+        this.dom.startSearchInput.focus();
+      } else if (which === 'end' && this.dom.endSearchInput) {
+        this.dom.endSearchInput.focus();
+      }
+    }
+
+    async swapEndpoints() {
+      if (!this.originEndpoint && !this.destEndpoint) return;
+      this.closeSearchDropdown();
+      this.closeSectorPopover();
+      this.stopPanelSimulation();
+      if (this.nav && (this.nav.isSimulating || this.nav.simPhase === 'waiting_floor_change')) {
+        this._suppressSharedSync = true;
+        this.nav.stopIndoorSimulation();
+        this._suppressSharedSync = false;
+      }
+
+      const nextOrigin = this.destEndpoint ? { ...this.destEndpoint } : null;
+      const nextDest = this.originEndpoint ? { ...this.originEndpoint } : null;
+
+      // 1) 한쪽만 선택된 상태: 위·아래 칸만 서로 맞바꿈
+      if (!nextOrigin || !nextDest) {
+        this.originEndpoint = nextOrigin;
+        this.destEndpoint = nextDest;
+        this.pendingCrossBuilding = null;
+        this.updateCrossBuildingBanner();
+
+        const curId = this.curData ? this.curData.buildingId : null;
+        this.startId = nextOrigin && nextOrigin.buildingId === curId ? nextOrigin.sectorId : null;
+        this.endId = nextDest && nextDest.buildingId === curId ? nextDest.sectorId : null;
+        this.curRoute = null;
+        this.dualPanelRoutes = { stairs: null, elevator: null };
+        if (this.nav) this.nav.dualRoutes = { elevator: null, stairs: null };
+
+        const activeEp = nextOrigin || nextDest;
+        if (activeEp && activeEp.floorId && this.curData) {
+          const fids = global.SuwonBuildingMap.getFloorIds(this.curData);
+          if (fids.includes(activeEp.floorId)) this.curFloor = activeEp.floorId;
+        }
+
+        this.updateSearchHeaderMode({ forceSyncInputs: true });
+        this.updateGuideHintBanner();
+        this.updateRouteControlBarUI();
+        this.renderFloor();
+        this.notify('🔄 출발지와 도착지 입력 칸을 서로 바꿨습니다.');
+        return;
+      }
+
+      // 2) 같은 건물 내부 출발 ↔ 도착 맞바꾸기
+      if (nextOrigin.buildingId === nextDest.buildingId) {
+        if (!this.curData || this.curData.buildingId !== nextOrigin.buildingId) {
+          await this.selectBuilding(nextOrigin.buildingId, {
+            browseOnly: true,
+            preserveEndpoints: true,
+            floorId: nextOrigin.floorId || null,
+          });
+        }
+        if (!this.curData) return;
+
+        this.pendingCrossBuilding = null;
+        this.updateCrossBuildingBanner();
+
+        const startSec =
+          (nextOrigin.sectorId && global.SuwonBuildingMap.findSector(this.curData, nextOrigin.sectorId)) ||
+          this.findSectorInBuilding(this.curData, nextOrigin.roomQuery || nextOrigin.sectorLabel, nextOrigin.floorId) ||
+          this.findNearestEntranceSector(this.curData, NaN, NaN);
+        const endSec =
+          (nextDest.sectorId && global.SuwonBuildingMap.findSector(this.curData, nextDest.sectorId)) ||
+          this.findSectorInBuilding(this.curData, nextDest.roomQuery || nextDest.sectorLabel, nextDest.floorId) ||
+          this.findNearestEntranceSector(this.curData, NaN, NaN, startSec ? startSec.id : null);
+
+        this.originEndpoint = startSec ? this.makeEndpointFromSector(this.curData, startSec) : nextOrigin;
+        this.destEndpoint = endSec ? this.makeEndpointFromSector(this.curData, endSec) : nextDest;
+        this.startId = startSec ? startSec.id : null;
+        this.endId = endSec ? endSec.id : null;
+
+        this.recomputeSameBuildingRoute({ resetFloorToStart: true });
+        this.updateSearchHeaderMode({ forceSyncInputs: true });
+        this.notify('🔄 출발지와 도착지를 서로 바꿔 경로를 재탐색했습니다.');
+        return;
+      }
+
+      // 3) 타 건물 간(A건물 ↔ B건물) 출발 ↔ 도착 맞바꾸기!
+      await this.selectBuilding(nextOrigin.buildingId, {
+        browseOnly: true,
+        preserveEndpoints: true,
+        floorId: nextOrigin.floorId || null,
+      });
+      if (!this.curData) return;
+
+      const originSec =
+        (nextOrigin.sectorId && global.SuwonBuildingMap.findSector(this.curData, nextOrigin.sectorId)) ||
+        (nextOrigin.roomQuery
+          ? this.findSectorInBuilding(this.curData, nextOrigin.roomQuery, nextOrigin.floorId)
+          : null) ||
+        this.findNearestEntranceSector(this.curData, NaN, NaN);
+
+      this.originEndpoint = originSec
+        ? this.makeEndpointFromSector(this.curData, originSec)
+        : nextOrigin;
+      this.destEndpoint = nextDest;
+      this.startId = originSec ? originSec.id : null;
+      if (originSec && originSec.floor) {
+        this.curFloor = originSec.floor;
+      }
+
+      this.startCrossBuildingExitRoute({
+        targetPanelId: nextDest.buildingId,
+        targetCampusId: PanelMapIndoorController.resolveCampusBuildingId(nextDest.buildingId),
+        targetBuildingName: nextDest.buildingName,
+        roomQuery: nextDest.roomQuery || nextDest.sectorLabel || null,
+        floorId: nextDest.floorId || null,
+        sectorId: nextDest.sectorId || null,
+      });
+      this.updateSearchHeaderMode({ forceSyncInputs: true });
+      this.notify(`🔄 출발·도착을 맞바꿨습니다. [${this.getShortBuildingName(this.curData.name)}]에서 출발합니다.`);
+    }
+
+    recomputeSameBuildingRoute(options = {}) {
+      if (!this.curData) return;
+      const resetFloorToStart = Boolean(options.resetFloorToStart);
+      this._usingPanelFallbackRoute = false;
+
+      if (!this.startId || !this.endId || this.startId === this.endId) {
+        this.curRoute = null;
+        this.dualPanelRoutes = { stairs: null, elevator: null };
+        if (this.nav) this.nav.dualRoutes = { elevator: null, stairs: null };
+        this.updateRouteControlBarUI();
+        this.updateGuideHintBanner();
+        this.renderFloor();
+        return;
+      }
+
+      if (this.nav && this.curData.buildingId === 'it_college') {
+        const startSec = global.SuwonBuildingMap.findSector(this.curData, this.startId);
+        const endSec = global.SuwonBuildingMap.findSector(this.curData, this.endId);
+        const startNavId = startSec ? this.resolveNavNodeIdForPanelSector(startSec) : null;
+        const endNavId = endSec ? this.resolveNavNodeIdForPanelSector(endSec) : null;
+
+        const bothEntrances = Boolean(startNavId && endNavId && startNavId.startsWith('ent_') && endNavId.startsWith('ent_'));
+        if (!startNavId || !endNavId || bothEntrances) {
+          this._usingPanelFallbackRoute = true;
+          this.computePanelDualRoutesAndRender();
+          return;
+        }
+
+        if (startNavId.startsWith('ent_')) {
+          this.nav.directionMode = 'enter';
+          this.nav.customOriginNodeId = null;
+          this.nav.selectedEntranceId = this.nav.getEntranceById(startNavId)?.id || this.nav.selectedEntranceId;
+          this.nav.selectedRoomId = endNavId;
+        } else if (endNavId.startsWith('ent_')) {
+          this.nav.directionMode = 'exit';
+          this.nav.customOriginNodeId = null;
+          this.nav.startRoomId = startNavId;
+          this.nav.selectedEntranceId = this.nav.getEntranceById(endNavId)?.id || this.nav.selectedEntranceId;
+        } else {
+          this.nav.directionMode = 'indoor';
+          this.nav.customOriginNodeId = null;
+          this.nav.startRoomId = startNavId;
+          this.nav.selectedRoomId = endNavId;
+        }
+
+        this.nav.recalculateAndRender({ resetFloorToStart });
+        if (!this.nav.getActiveRoute()) {
+          this._usingPanelFallbackRoute = true;
+          this.computePanelDualRoutesAndRender();
+          return;
+        }
+        this.syncFromSharedEngine({ autoFollowFloor: resetFloorToStart });
+        return;
+      }
+
+      this.computePanelDualRoutesAndRender();
     }
 
     // =========================================================================
@@ -1206,8 +1687,9 @@
       return { buildingId: matchedBldgId, roomToken: remainder };
     }
 
-    async handleUnifiedSearchInput(rawQuery) {
+    async handleUnifiedSearchInput(rawQuery, targetMode) {
       if (!this.dom.searchDropdown) return;
+      const mode = targetMode || this.activeSearchTarget || 'unified';
       const q = String(rawQuery || '').trim();
       const seq = ++this._searchSeq;
 
@@ -1216,7 +1698,9 @@
 
       const items = [];
       const curBldgId = this.curData ? this.curData.buildingId : null;
-      const hasOrigin = Boolean(this.startId);
+      const hasOrigin = Boolean(this.startId || this.originEndpoint);
+      const isStartMode = mode === 'start';
+      const isEndMode = mode === 'end';
 
       // 빈 검색어: 현재 층 주요 호실 + 자주 찾는 캠퍼스 건물 빠른 목록
       if (!q) {
@@ -1225,21 +1709,23 @@
             .filter((s) => s.type !== 'stairs' && s.type !== 'elevator' && (s.roomNumber || s.name))
             .slice(0, 6);
           if (floorSecs.length) {
-            items.push({ section: `현재 건물 (${this.curData.name} ${this.curFloor})` });
+            const secPrefix = isStartMode ? '출발지 선택 · ' : isEndMode ? '도착지 선택 · ' : '';
+            items.push({ section: `${secPrefix}현재 건물 (${this.getShortBuildingName(this.curData.name)} ${this.curFloor})` });
             floorSecs.forEach((sec) => {
               items.push({
                 kind: 'current_sector',
                 badge: sec.floor,
                 title: this.formatSectorLabel(sec),
                 sub: sec.name && sec.name !== this.formatSectorLabel(sec) ? sec.name : (SECTOR_TYPE_LABELS[sec.type] || '공간'),
-                actionTag: hasOrigin ? '도착 선택' : '위치 보기',
+                actionTag: isStartMode ? '출발 선택' : isEndMode ? '도착 선택' : (hasOrigin ? '도착 선택' : '위치 보기'),
                 sector: sec,
+                targetMode: mode,
               });
             });
           }
         }
-        items.push({ section: '수원대학교 다른 건물로 이동' });
-        const quickIds = ['it_college', 'global_business', 'central_library', 'future_innovation', 'humanities_college', 'student_union', 'amaranth_hall'];
+        items.push({ section: isStartMode ? '다른 건물을 출발지로 선택' : '수원대학교 다른 건물로 이동' });
+        const quickIds = ['it_college', 'global_business', 'central_library', 'future_innovation', 'humanities_college', 'student_union', 'amaranth_hall', 'music_college'];
         quickIds.forEach((qid) => {
           if (qid === curBldgId) return;
           const meta = this.catalog.buildings.find((b) => b.id === qid);
@@ -1249,10 +1735,13 @@
             badge: `${meta.floorOrder.length}개층`,
             isOther: true,
             title: meta.name,
-            sub: hasOrigin ? '실내외 연속 경로 연결' : '도식화 실내지도 열기',
-            actionTag: hasOrigin ? '길안내' : '도면 이동',
+            sub: isStartMode
+              ? '해당 건물 1층 출입구에서 출발'
+              : (isEndMode || hasOrigin ? '실내외 연속 경로 연결' : '도식화 실내지도 열기'),
+            actionTag: isStartMode ? '출발 선택' : (isEndMode || hasOrigin ? '길안내' : '도면 이동'),
             buildingId: meta.id,
             buildingName: meta.name,
+            targetMode: mode,
           });
         });
         this.renderSearchDropdown(items);
@@ -1267,10 +1756,14 @@
         const curAll = global.SuwonBuildingMap.listSectors(this.curData, null, { excludeVoids: true })
           .filter((s) => s.type !== 'stairs' && s.type !== 'elevator');
         const curMatches = curAll.filter((s) => {
-          const hay = `${s.floor} ${s.roomNumber || ''} ${s.name || ''} ${s.shortLabel || ''} ${SECTOR_TYPE_LABELS[s.type] || ''}`
-            .toLowerCase()
-            .replace(/\s+/g, '');
-          return hay.includes(normQ) || (digitsOnly && hay.includes(digitsOnly));
+          const fields = [
+            s.floor || '',
+            s.roomNumber || '',
+            s.name || '',
+            s.shortLabel || '',
+            SECTOR_TYPE_LABELS[s.type] || '',
+          ].map((v) => String(v).toLowerCase().replace(/\s+/g, ''));
+          return fields.some((f) => f && (f.includes(normQ) || (digitsOnly && f.includes(digitsOnly))));
         });
         // 정확한 호수 일치 우선 정렬
         curMatches.sort((a, b) => {
@@ -1286,8 +1779,9 @@
               badge: sec.floor,
               title: this.formatSectorLabel(sec),
               sub: sec.name && sec.name !== this.formatSectorLabel(sec) ? sec.name : (SECTOR_TYPE_LABELS[sec.type] || '실내 공간'),
-              actionTag: hasOrigin ? '도착 안내' : '선택',
+              actionTag: isStartMode ? '출발 선택' : isEndMode ? '도착 선택' : (hasOrigin ? '도착 안내' : '선택'),
               sector: sec,
+              targetMode: mode,
             });
           });
         }
@@ -1303,16 +1797,27 @@
 
           const roomTokenNorm = parsed.roomToken.toLowerCase().replace(/호$/, '');
           const floorHintMatch = roomTokenNorm.match(/^([1-9])\d{2}$/);
-          const floorHint = floorHintMatch ? `${floorHintMatch[1]}F` : null;
+          const basementHintMatch = roomTokenNorm.match(/^b([1-3])\d{2}$/i);
+          const floorHint = floorHintMatch
+            ? `${floorHintMatch[1]}F`
+            : (basementHintMatch ? `B${basementHintMatch[1]}F` : null);
 
           let roomMatches = [];
           if (targetData) {
             const targetSectors = global.SuwonBuildingMap.listSectors(targetData, null, { excludeVoids: true })
               .filter((s) => s.type !== 'stairs' && s.type !== 'elevator');
+            const isNumericToken = /^\d{2,4}$/.test(roomTokenNorm);
             roomMatches = targetSectors.filter((s) => {
               const rn = String(s.roomNumber || '').toLowerCase().replace(/\s+/g, '').replace(/호$/, '');
-              const nm = `${s.name || ''} ${s.shortLabel || ''}`.toLowerCase().replace(/\s+/g, '');
-              return (rn && rn.includes(roomTokenNorm)) || (nm && nm.includes(roomTokenNorm) && !nm.includes('공간' + roomTokenNorm));
+              const nm1 = String(s.name || '').toLowerCase().replace(/\s+/g, '');
+              const nm2 = String(s.shortLabel || '').toLowerCase().replace(/\s+/g, '');
+              if (rn && (rn === roomTokenNorm || (!isNumericToken && rn.includes(roomTokenNorm)))) return true;
+              const matchName = (txt) =>
+                txt &&
+                txt.includes(roomTokenNorm) &&
+                !txt.includes('공간' + roomTokenNorm) &&
+                (!isNumericToken || new RegExp(`(^|\\D)${roomTokenNorm}(\\D|$)`).test(txt));
+              return matchName(nm1) || matchName(nm2);
             });
           }
 
@@ -1324,14 +1829,18 @@
                 kind: isSameBldg ? 'current_sector' : 'other_room',
                 badge: sec.floor,
                 isOther: !isSameBldg,
-                title: `${targetMeta.name} ${this.formatSectorLabel(sec)}`,
+                title: `${this.getShortBuildingName(targetMeta.name)} ${this.formatSectorLabel(sec)}`,
                 sub: sec.name || `${sec.floor} 실내 공간`,
-                actionTag: !isSameBldg && hasOrigin ? '실내외 길안내' : '바로 이동',
+                actionTag: isStartMode
+                  ? '출발 선택'
+                  : (isEndMode ? (isSameBldg ? '도착 선택' : '실내외 길안내') : (!isSameBldg && hasOrigin ? '실내외 길안내' : '바로 이동')),
                 sector: isSameBldg ? sec : null,
+                sectorId: sec.id,
                 buildingId: targetMeta.id,
                 buildingName: targetMeta.name,
-                roomQuery: sec.roomNumber || sec.name || sec.id,
+                roomQuery: this.formatSectorLabel(sec),
                 floorId: sec.floor,
+                targetMode: mode,
               });
             });
           } else {
@@ -1340,13 +1849,16 @@
               kind: targetMeta.id === curBldgId ? 'other_building' : 'other_room',
               badge: floorHint || '호실',
               isOther: targetMeta.id !== curBldgId,
-              title: `${targetMeta.name} ${labelRoom}`,
-              sub: hasOrigin && targetMeta.id !== curBldgId ? '출구 ➔ 야외 보행로 ➔ 목표 건물 연결' : `${targetMeta.name} ${floorHint || ''} 도식화 도면 열기`,
-              actionTag: hasOrigin && targetMeta.id !== curBldgId ? '실내외 길안내' : '바로 이동',
+              title: `${this.getShortBuildingName(targetMeta.name)} ${labelRoom}`,
+              sub: isStartMode
+                ? `${targetMeta.name} ${floorHint || ''} 출발지로 지정`
+                : ((isEndMode || hasOrigin) && targetMeta.id !== curBldgId ? '출구 ➔ 야외 보행로 ➔ 목표 건물 연결' : `${targetMeta.name} ${floorHint || ''} 도식화 도면 열기`),
+              actionTag: isStartMode ? '출발 선택' : ((isEndMode || hasOrigin) && targetMeta.id !== curBldgId ? '실내외 길안내' : '바로 이동'),
               buildingId: targetMeta.id,
               buildingName: targetMeta.name,
               roomQuery: labelRoom,
               floorId: floorHint,
+              targetMode: mode,
             });
           }
         }
@@ -1371,10 +1883,13 @@
             badge: isCur ? '현재 건물' : `${meta.floorOrder.length}개층`,
             isOther: !isCur,
             title: meta.name,
-            sub: !isCur && hasOrigin ? '현재 실내 출발지 ➔ 출구 ➔ 야외 ➔ 목표 건물' : `${meta.floorOrder.join(' · ')}`,
-            actionTag: !isCur && hasOrigin ? '실내외 길안내' : '도면 열기',
+            sub: isStartMode
+              ? `${meta.name} 출입구를 출발지로 지정`
+              : (!isCur && (isEndMode || hasOrigin) ? '현재 실내 출발지 ➔ 출구 ➔ 야외 ➔ 목표 건물' : `${meta.floorOrder.join(' · ')}`),
+            actionTag: isStartMode ? '출발 선택' : (!isCur && (isEndMode || hasOrigin) ? '실내외 길안내' : '도면 열기'),
             buildingId: meta.id,
             buildingName: meta.name,
+            targetMode: mode,
           });
         });
       }
@@ -1430,7 +1945,186 @@
       this.closeSearchDropdown();
       this.closeSectorPopover();
       if (this.dom.searchInput) this.dom.searchInput.blur();
+      if (this.dom.startSearchInput) this.dom.startSearchInput.blur();
+      if (this.dom.endSearchInput) this.dom.endSearchInput.blur();
 
+      const mode = item.targetMode || this.activeSearchTarget || 'unified';
+      const targetPanelId = item.buildingId;
+      const curPanelId = this.curData ? this.curData.buildingId : null;
+      const isDifferentBuilding = Boolean(targetPanelId && curPanelId && targetPanelId !== curPanelId);
+
+      // -----------------------------------------------------------------------
+      // A) 2단 [출발지점] 입력창에서 선택한 경우
+      // -----------------------------------------------------------------------
+      if (mode === 'start') {
+        if (item.kind === 'current_sector' && item.sector) {
+          const sec = item.sector;
+          if (this.destEndpoint && this.destEndpoint.buildingId !== curPanelId) {
+            this.originEndpoint = this.makeEndpointFromSector(this.curData, sec);
+            this.startId = sec.id;
+            this.curFloor = sec.floor;
+            this.startCrossBuildingExitRoute({
+              targetPanelId: this.destEndpoint.buildingId,
+              targetCampusId: PanelMapIndoorController.resolveCampusBuildingId(this.destEndpoint.buildingId),
+              targetBuildingName: this.destEndpoint.buildingName,
+              roomQuery: this.destEndpoint.roomQuery || null,
+              floorId: this.destEndpoint.floorId || null,
+              sectorId: this.destEndpoint.sectorId || null,
+            });
+            this.updateSearchHeaderMode({ forceSyncInputs: true });
+            return;
+          }
+          if (sec.floor !== this.curFloor) {
+            this.curFloor = sec.floor;
+            this.resetViewTransform();
+          }
+          this.setOriginSector(sec);
+          return;
+        }
+
+        // 타 건물(또는 건물명)을 출발지로 지정 -> 해당 건물로 지도 이동 후 출발지 연결
+        const prevDest = this.destEndpoint ? { ...this.destEndpoint } : null;
+        if (targetPanelId && targetPanelId !== curPanelId) {
+          await this.selectBuilding(targetPanelId, {
+            floorId: item.floorId || null,
+            browseOnly: true,
+            preserveEndpoints: true,
+          });
+        }
+        if (!this.curData) return;
+
+        let originSec =
+          (item.sectorId && global.SuwonBuildingMap.findSector(this.curData, item.sectorId)) ||
+          (item.roomQuery ? this.findSectorInBuilding(this.curData, item.roomQuery, item.floorId) : null) ||
+          this.findNearestEntranceSector(this.curData, NaN, NaN);
+
+        this.originEndpoint = originSec
+          ? this.makeEndpointFromSector(this.curData, originSec)
+          : this.makeEndpointFromBuildingMeta(this.curData.buildingId, this.curData.name, {
+              floorId: item.floorId,
+              roomQuery: item.roomQuery,
+            });
+        this.startId = originSec ? originSec.id : null;
+        if (originSec && originSec.floor) this.curFloor = originSec.floor;
+
+        if (!prevDest) {
+          this.destEndpoint = null;
+          this.endId = null;
+          this.updateSearchHeaderMode({ forceSyncInputs: true });
+          this.updateGuideHintBanner();
+          this.updateRouteControlBarUI();
+          this.renderFloor();
+          this.notify(`🚩 출발지: [${this.originEndpoint.label}] — 도착지를 선택하거나 검색하세요.`);
+          return;
+        }
+
+        if (prevDest.buildingId === this.curData.buildingId) {
+          // 새 출발 건물과 기존 도착 건물이 같아진 경우 -> 같은 건물 실내 경로 계산!
+          const destSec =
+            (prevDest.sectorId && global.SuwonBuildingMap.findSector(this.curData, prevDest.sectorId)) ||
+            (prevDest.roomQuery ? this.findSectorInBuilding(this.curData, prevDest.roomQuery, prevDest.floorId) : null);
+          if (destSec && originSec && destSec.id === originSec.id) {
+            this.destEndpoint = null;
+            this.endId = null;
+            this.updateSearchHeaderMode({ forceSyncInputs: true });
+            this.updateGuideHintBanner();
+            this.updateRouteControlBarUI();
+            this.renderFloor();
+            this.notify('출발지와 도착지가 같아 도착지를 비웠습니다. 다른 호실을 선택해 주세요.');
+            return;
+          }
+          this.destEndpoint = destSec ? this.makeEndpointFromSector(this.curData, destSec) : prevDest;
+          this.endId = destSec ? destSec.id : null;
+          this.pendingCrossBuilding = null;
+          this.updateCrossBuildingBanner();
+          this.recomputeSameBuildingRoute({ resetFloorToStart: true });
+          this.updateSearchHeaderMode({ forceSyncInputs: true });
+          return;
+        }
+
+        // 타 건물 간 경로 (새 출발 건물 -> 기존 도착 건물)
+        this.destEndpoint = prevDest;
+        this.startCrossBuildingExitRoute({
+          targetPanelId: prevDest.buildingId,
+          targetCampusId: PanelMapIndoorController.resolveCampusBuildingId(prevDest.buildingId),
+          targetBuildingName: prevDest.buildingName,
+          roomQuery: prevDest.roomQuery || null,
+          floorId: prevDest.floorId || null,
+          sectorId: prevDest.sectorId || null,
+        });
+        this.updateSearchHeaderMode({ forceSyncInputs: true });
+        return;
+      }
+
+      // -----------------------------------------------------------------------
+      // B) 2단 [도착지점] 입력창에서 선택한 경우
+      // -----------------------------------------------------------------------
+      if (mode === 'end') {
+        if (item.kind === 'current_sector' && item.sector) {
+          const sec = item.sector;
+          if (!this.startId && sec.floor !== this.curFloor) {
+            this.curFloor = sec.floor;
+            this.resetViewTransform();
+          }
+          this.setDestinationSector(sec);
+          return;
+        }
+
+        if (isDifferentBuilding) {
+          const destEp = this.makeEndpointFromBuildingMeta(targetPanelId, item.buildingName || targetPanelId, {
+            sectorId: item.sectorId || null,
+            floorId: item.floorId || null,
+            roomQuery: item.roomQuery || null,
+          });
+          if (this.startId) {
+            this.destEndpoint = destEp;
+            this.startCrossBuildingExitRoute({
+              targetPanelId,
+              targetCampusId: PanelMapIndoorController.resolveCampusBuildingId(targetPanelId),
+              targetBuildingName: item.buildingName || targetPanelId,
+              roomQuery: item.roomQuery || null,
+              floorId: item.floorId || null,
+              sectorId: item.sectorId || null,
+            });
+            this.updateSearchHeaderMode({ forceSyncInputs: true });
+            return;
+          }
+          // 출발지 미지정 상태에서 타 건물 도착지 지정 -> 해당 건물로 이동 후 도착지로 세팅
+          await this.selectBuilding(targetPanelId, {
+            floorId: item.floorId || null,
+            browseOnly: true,
+            preserveEndpoints: true,
+          });
+          if (!this.curData) return;
+          const destSec =
+            (item.sectorId && global.SuwonBuildingMap.findSector(this.curData, item.sectorId)) ||
+            (item.roomQuery ? this.findSectorInBuilding(this.curData, item.roomQuery, item.floorId) : null) ||
+            this.findNearestEntranceSector(this.curData, NaN, NaN);
+          if (destSec) {
+            this.setDestinationSector(destSec);
+          } else {
+            this.destEndpoint = destEp;
+            this.updateSearchHeaderMode({ forceSyncInputs: true });
+            this.updateGuideHintBanner();
+            this.renderFloor();
+          }
+          return;
+        }
+
+        // 같은 건물 내 호실/건물 선택
+        const sec =
+          (item.sectorId && this.curData && global.SuwonBuildingMap.findSector(this.curData, item.sectorId)) ||
+          (item.roomQuery && this.curData ? this.findSectorInBuilding(this.curData, item.roomQuery, item.floorId) : null) ||
+          (this.curData ? this.findNearestEntranceSector(this.curData, NaN, NaN, this.startId) : null);
+        if (sec) {
+          this.setDestinationSector(sec);
+        }
+        return;
+      }
+
+      // -----------------------------------------------------------------------
+      // C) 평소 상태 (단일 통합 검색창)에서 선택한 경우
+      // -----------------------------------------------------------------------
       if (item.kind === 'current_sector' && item.sector) {
         const sec = item.sector;
         if (this.startId && this.startId !== sec.id) {
@@ -1448,24 +2142,26 @@
         return;
       }
 
-      // 타 건물 또는 타 건물 특정 호실 선택!
-      const targetPanelId = item.buildingId;
-      const curPanelId = this.curData ? this.curData.buildingId : null;
-      const isDifferentBuilding = targetPanelId && curPanelId && targetPanelId !== curPanelId;
-
       if (isDifferentBuilding && this.startId) {
         // 출발지가 지정되어 있음 -> [현재 건물 호실 -> 출입구 -> 야외 보행로 -> 목표 건물 출입구 -> 목표 호실] 연동!
+        this.destEndpoint = this.makeEndpointFromBuildingMeta(targetPanelId, item.buildingName || targetPanelId, {
+          sectorId: item.sectorId || null,
+          floorId: item.floorId || null,
+          roomQuery: item.roomQuery || null,
+        });
         this.startCrossBuildingExitRoute({
           targetPanelId,
           targetCampusId: PanelMapIndoorController.resolveCampusBuildingId(targetPanelId),
           targetBuildingName: item.buildingName || targetPanelId,
           roomQuery: item.roomQuery || null,
           floorId: item.floorId || null,
+          sectorId: item.sectorId || null,
         });
+        this.updateSearchHeaderMode({ forceSyncInputs: true });
         return;
       }
 
-      // 출발지 없음 -> 해당 건물(및 호실 층)의 도식화 지도로 즉시 이동!
+      // 출발지 없음 -> 해당 건물(및 호실 층)의 도식화 지도로 즉시 이동! (단일 검색창 유지)
       await this.selectBuilding(targetPanelId, {
         roomQuery: item.roomQuery || null,
         floorId: item.floorId || null,
@@ -1476,41 +2172,74 @@
     startCrossBuildingExitRoute(targetPayload) {
       if (!targetPayload || !this.curData) return;
       this.stopPanelSimulation();
-      this.pendingCrossBuilding = targetPayload;
+      this.pendingCrossBuilding = { ...targetPayload };
 
       const curCampusId = PanelMapIndoorController.resolveCampusBuildingId(this.curData.buildingId);
       const destLabel = targetPayload.roomQuery
-        ? `${targetPayload.targetBuildingName} ${targetPayload.roomQuery}`
-        : targetPayload.targetBuildingName;
+        ? `${this.getShortBuildingName(targetPayload.targetBuildingName)} ${targetPayload.roomQuery}`
+        : this.getShortBuildingName(targetPayload.targetBuildingName);
 
-      if (this.isUsingSharedEngine()) {
-        // IT대학 출발 -> 최적 출구로 나가는 exit 모드 경로 자동 계산
-        const startNavId = this.resolveNavNodeIdForPanelSector(
-          global.SuwonBuildingMap.findSector(this.curData, this.startId)
-        );
+      // 도착지 엔드포인트가 타 건물 정보와 동기화되도록 보장
+      this.destEndpoint = this.makeEndpointFromBuildingMeta(
+        targetPayload.targetPanelId,
+        targetPayload.targetBuildingName,
+        {
+          sectorId: targetPayload.sectorId || null,
+          floorId: targetPayload.floorId || null,
+          roomQuery: targetPayload.roomQuery || null,
+        }
+      );
+
+      if (this.nav && this.curData.buildingId === 'it_college') {
+        const startSec = global.SuwonBuildingMap.findSector(this.curData, this.startId);
+        const startNavId = startSec ? this.resolveNavNodeIdForPanelSector(startSec) : null;
         const resolvedExitEnt = this.nav.router.resolveEntranceForOutdoorOrigin(
           targetPayload.targetCampusId,
           'shortest'
         );
-        this.nav.directionMode = 'exit';
-        this.nav.outdoorDestId = targetPayload.targetCampusId;
-        this.nav.outdoorDestName = destLabel;
-        if (startNavId && !startNavId.startsWith('ent_')) this.nav.startRoomId = startNavId;
-        if (resolvedExitEnt) this.nav.selectedEntranceId = resolvedExitEnt.id;
-        this.nav.recalculateAndRender({ resetFloorToStart: true });
-        this.syncFromSharedEngine({ autoFollowFloor: true });
+
+        if (startNavId && !startNavId.startsWith('ent_')) {
+          this._usingPanelFallbackRoute = false;
+          this.nav.directionMode = 'exit';
+          this.nav.outdoorDestId = targetPayload.targetCampusId;
+          this.nav.outdoorDestName = destLabel;
+          this.nav.startRoomId = startNavId;
+          this.nav.customOriginNodeId = null;
+          if (resolvedExitEnt) this.nav.selectedEntranceId = resolvedExitEnt.id;
+          this.nav.recalculateAndRender({ resetFloorToStart: true });
+          this.syncFromSharedEngine({ autoFollowFloor: true });
+        } else {
+          // 이미 출입구이거나 5F 등 확장 섹터인 경우 범용 복도 라우터로 출구 안내
+          this._usingPanelFallbackRoute = true;
+          const exitSec = this.findNearestEntranceSector(this.curData, NaN, NaN, this.startId);
+          if (exitSec && exitSec.id !== this.startId) {
+            this.endId = exitSec.id;
+            this.computePanelDualRoutesAndRender();
+          } else {
+            this.endId = null;
+            this.curRoute = null;
+            this.updateRouteControlBarUI();
+            this.renderFloor();
+          }
+        }
       } else {
-        // 타 건물(22개동) 출발 -> 최인접 출구 섹터로 실내 탈출 경로 자동 계산
-        const exitSec = this.findNearestEntranceSector(this.curData, NaN, NaN);
+        // 전 건물(22개동) 출발 -> 최인접 1F 출구 섹터로 실내 탈출 경로 자동 계산
+        const exitSec = this.findNearestEntranceSector(this.curData, NaN, NaN, this.startId);
         if (exitSec && exitSec.id !== this.startId) {
           this.endId = exitSec.id;
           this.computePanelDualRoutesAndRender();
+        } else {
+          this.endId = null;
+          this.curRoute = null;
+          this.updateRouteControlBarUI();
+          this.renderFloor();
         }
       }
 
       this.pendingCrossBuilding.originCampusId = curCampusId;
       this.updateCrossBuildingBanner();
-      this.notify(`🚪 [${this.curData.name}] 출구로 나간 뒤 [${destLabel}]까지 야외·실내 연속 경로로 연결합니다.`);
+      this.updateSearchHeaderMode({ forceSyncInputs: true });
+      this.notify(`🚪 [${this.getShortBuildingName(this.curData.name)}] 출구로 나간 뒤 [${destLabel}]까지 야외·실내 연속 경로로 연결합니다.`);
     }
 
     updateCrossBuildingBanner() {
@@ -1544,10 +2273,22 @@
     // =========================================================================
     // [요구사항 3] 호실 클릭 말풍선 팝오버 ([🚩 출발] / [🏁 도착]) & 경로 컨트롤 바
     // =========================================================================
+    formatFloorAndSector(floorId, sectorLabel) {
+      const fl = String(floorId || '').trim();
+      const lbl = String(sectorLabel || '').trim();
+      if (!fl) return lbl;
+      if (lbl.toUpperCase().startsWith(fl.toUpperCase() + ' ') || lbl.toUpperCase() === fl.toUpperCase()) {
+        return lbl;
+      }
+      return `${fl} ${lbl}`.trim();
+    }
+
     formatSectorLabel(sec) {
       if (!sec) return '선택 공간';
       if (sec.roomNumber) {
-        return String(sec.roomNumber).endsWith('호') ? sec.roomNumber : `${sec.roomNumber}호`;
+        const rn = String(sec.roomNumber).trim();
+        if (/호(\s|$)/.test(rn) || /[가-힣]/.test(rn)) return rn;
+        return `${rn}호`;
       }
       return sec.shortLabel || sec.name || sec.id;
     }
@@ -1626,55 +2367,45 @@
         this.nav.stopIndoorSimulation();
         this._suppressSharedSync = false;
       }
+
+      this.startId = sec.id;
+      this.originEndpoint = this.makeEndpointFromSector(this.curData, sec);
+
+      // 기존에 타 건물 도착지가 지정돼 있었다면 실내외 연속 경로 유지 재계산
+      if (this.destEndpoint && this.destEndpoint.buildingId !== this.curData.buildingId) {
+        this.startCrossBuildingExitRoute({
+          targetPanelId: this.destEndpoint.buildingId,
+          targetCampusId: PanelMapIndoorController.resolveCampusBuildingId(this.destEndpoint.buildingId),
+          targetBuildingName: this.destEndpoint.buildingName,
+          roomQuery: this.destEndpoint.roomQuery || null,
+          floorId: this.destEndpoint.floorId || null,
+          sectorId: this.destEndpoint.sectorId || null,
+        });
+        this.updateSearchHeaderMode({ forceSyncInputs: true });
+        return;
+      }
+
       this.pendingCrossBuilding = null;
       this.updateCrossBuildingBanner();
 
-      this.startId = sec.id;
       if (this.endId === this.startId) {
         this.endId = null;
+        this.destEndpoint = null;
+      } else if (this.endId && !this.destEndpoint) {
+        const endSec = global.SuwonBuildingMap.findSector(this.curData, this.endId);
+        if (endSec) this.destEndpoint = this.makeEndpointFromSector(this.curData, endSec);
       }
-      this._usingPanelFallbackRoute = false;
 
-      if (this.nav && this.curData.buildingId === 'it_college') {
-        const startNavId = this.resolveNavNodeIdForPanelSector(sec);
-        const endSec = this.endId ? global.SuwonBuildingMap.findSector(this.curData, this.endId) : null;
-        const endNavId = endSec ? this.resolveNavNodeIdForPanelSector(endSec) : null;
+      this.updateSearchHeaderMode({ forceSyncInputs: true });
 
-        if (this.endId && (!startNavId || !endNavId)) {
-          this._usingPanelFallbackRoute = true;
-          this.computePanelDualRoutesAndRender();
-          return;
-        }
-
-        if (startNavId) {
-          if (startNavId.startsWith('ent_')) {
-            this.nav.directionMode = 'enter';
-            this.nav.customOriginNodeId = null;
-            this.nav.selectedEntranceId = this.nav.getEntranceById(startNavId)?.id || this.nav.selectedEntranceId;
-          } else {
-            this.nav.directionMode = 'indoor';
-            this.nav.customOriginNodeId = null;
-            this.nav.startRoomId = startNavId;
-          }
-          if (this.endId && endNavId) {
-            if (endNavId.startsWith('ent_')) {
-              this.nav.directionMode = 'exit';
-              this.nav.selectedEntranceId = this.nav.getEntranceById(endNavId)?.id || this.nav.selectedEntranceId;
-            } else {
-              this.nav.selectedRoomId = endNavId;
-            }
-            this.nav.recalculateAndRender({ resetFloorToStart: false });
-            this.syncFromSharedEngine({ autoFollowFloor: false });
-            return;
-          }
-          this.nav.dualRoutes = { elevator: null, stairs: null };
-        }
-      } else if (this.endId) {
-        this.computePanelDualRoutesAndRender();
+      if (this.endId) {
+        this.recomputeSameBuildingRoute({ resetFloorToStart: false });
         return;
       }
 
       this.curRoute = null;
+      this.dualPanelRoutes = { stairs: null, elevator: null };
+      if (this.nav) this.nav.dualRoutes = { elevator: null, stairs: null };
       this.updateRouteControlBarUI();
       this.updateGuideHintBanner();
       this.renderFloor();
@@ -1693,74 +2424,44 @@
       this.updateCrossBuildingBanner();
 
       this.endId = sec.id;
+      this.destEndpoint = this.makeEndpointFromSector(this.curData, sec);
+
       if (this.startId === this.endId) {
         this.startId = null;
+        this.originEndpoint = null;
+      } else if (this.startId && !this.originEndpoint) {
+        const startSec = global.SuwonBuildingMap.findSector(this.curData, this.startId);
+        if (startSec) this.originEndpoint = this.makeEndpointFromSector(this.curData, startSec);
       }
-      this._usingPanelFallbackRoute = false;
 
-      if (this.nav && this.curData.buildingId === 'it_college') {
-        const endNavId = this.resolveNavNodeIdForPanelSector(sec);
-        const startSec = this.startId ? global.SuwonBuildingMap.findSector(this.curData, this.startId) : null;
-        const startNavId = startSec ? this.resolveNavNodeIdForPanelSector(startSec) : null;
+      this.updateSearchHeaderMode({ forceSyncInputs: true });
 
-        if (this.startId && (!startNavId || !endNavId)) {
-          this._usingPanelFallbackRoute = true;
-          this.computePanelDualRoutesAndRender();
-          return;
-        }
-
-        if (endNavId) {
-          if (endNavId.startsWith('ent_')) {
-            this.nav.directionMode = 'exit';
-            this.nav.selectedEntranceId = this.nav.getEntranceById(endNavId)?.id || this.nav.selectedEntranceId;
-          } else {
-            if (this.nav.directionMode === 'exit') this.nav.directionMode = 'indoor';
-            this.nav.selectedRoomId = endNavId;
-          }
-          if (this.startId && startNavId) {
-            if (startNavId.startsWith('ent_')) {
-              this.nav.directionMode = 'enter';
-              this.nav.customOriginNodeId = null;
-              this.nav.selectedEntranceId = this.nav.getEntranceById(startNavId)?.id || this.nav.selectedEntranceId;
-            } else {
-              this.nav.directionMode = 'indoor';
-              this.nav.customOriginNodeId = null;
-              this.nav.startRoomId = startNavId;
-            }
-            this.nav.recalculateAndRender({ resetFloorToStart: false });
-            this.syncFromSharedEngine({ autoFollowFloor: false });
-            return;
-          }
-          this.nav.dualRoutes = { elevator: null, stairs: null };
-        }
-      } else if (this.startId) {
-        this.computePanelDualRoutesAndRender();
+      if (this.startId) {
+        this.recomputeSameBuildingRoute({ resetFloorToStart: false });
         return;
       }
 
       this.curRoute = null;
+      this.dualPanelRoutes = { stairs: null, elevator: null };
+      if (this.nav) this.nav.dualRoutes = { elevator: null, stairs: null };
       this.updateRouteControlBarUI();
       this.updateGuideHintBanner();
       this.renderFloor();
-      this.notify(`🏁 도착지: [${sec.floor}] ${this.formatSectorLabel(sec)} — 출발할 호실을 지도에서 선택하세요.`);
+      this.notify(`🏁 도착지: [${sec.floor}] ${this.formatSectorLabel(sec)} — 출발할 호실을 지도에서 선택하거나 검색하세요.`);
     }
 
     updateGuideHintBanner() {
       if (!this.dom.guideHintBanner || !this.dom.guideHintText) return;
-      const hasBoth = Boolean(this.startId && this.endId && this.startId !== this.endId);
-      if (hasBoth || (!this.startId && !this.endId)) {
+      const hasBoth = Boolean((this.startId && this.endId && this.startId !== this.endId) || (this.originEndpoint && this.destEndpoint));
+      if (hasBoth || (!this.originEndpoint && !this.destEndpoint)) {
         this.dom.guideHintBanner.classList.add('hidden');
         return;
       }
 
-      if (this.startId && !this.endId) {
-        const sec = this.curData ? global.SuwonBuildingMap.findSector(this.curData, this.startId) : null;
-        const lbl = sec ? `[${sec.floor} ${this.formatSectorLabel(sec)}]` : '출발지';
-        this.dom.guideHintText.textContent = `🚩 ${lbl} 출발 · 도착할 호실을 지도에서 선택하거나 상단에서 검색하세요.`;
-      } else if (!this.startId && this.endId) {
-        const sec = this.curData ? global.SuwonBuildingMap.findSector(this.curData, this.endId) : null;
-        const lbl = sec ? `[${sec.floor} ${this.formatSectorLabel(sec)}]` : '도착지';
-        this.dom.guideHintText.textContent = `🏁 ${lbl} 도착 · 출발할 호실을 지도에서 선택하거나 [📡 실내 GPS]을 켜세요.`;
+      if (this.originEndpoint && !this.destEndpoint) {
+        this.dom.guideHintText.textContent = `🚩 [${this.originEndpoint.label}] 출발 · 도착할 호실을 지도에서 선택하거나 상단에서 검색하세요.`;
+      } else if (!this.originEndpoint && this.destEndpoint) {
+        this.dom.guideHintText.textContent = `🏁 [${this.destEndpoint.label}] 도착 · 출발할 호실을 지도에서 선택하거나 [📡 실내 GPS]를 켜세요.`;
       }
       this.dom.guideHintBanner.classList.remove('hidden');
     }
@@ -1777,12 +2478,18 @@
       }
       this._usingPanelFallbackRoute = false;
       this.closeSectorPopover();
+      this.closeSearchDropdown();
       this.startId = null;
       this.endId = null;
+      this.originEndpoint = null;
+      this.destEndpoint = null;
       this.curRoute = null;
       this.dualPanelRoutes = { stairs: null, elevator: null };
       this.pendingCrossBuilding = null;
+      if (this.dom.startSearchInput) this.dom.startSearchInput.value = '';
+      if (this.dom.endSearchInput) this.dom.endSearchInput.value = '';
       this.updateCrossBuildingBanner();
+      this.updateSearchHeaderMode({ forceSyncInputs: true });
       this.updateGuideHintBanner();
       this.updateRouteControlBarUI();
       this.renderFloor();
@@ -1902,6 +2609,8 @@
       let isSameFloor = true;
       let stairsMin = 1;
       let elvMin = 1;
+      let hasStairs = true;
+      let hasElevator = true;
       let activeMode = this.routeMode;
       let routeFloors = [];
       let isSimRunning = false;
@@ -1915,6 +2624,8 @@
         summaryTitle = `${sLbl} → ${eLbl}`;
         isSameFloor = Boolean(activeRoute.isSameFloor);
         activeMode = this.nav.activeRouteMode === 'stairs' ? 'stairs' : 'elevator';
+        hasStairs = Boolean(rStairs);
+        hasElevator = Boolean(rElv);
         stairsMin = rStairs ? rStairs.estimatedMinutes : activeRoute.estimatedMinutes;
         elvMin = rElv ? rElv.estimatedMinutes : activeRoute.estimatedMinutes;
         const modeTag = isSameFloor ? '같은 층 직통' : (activeMode === 'stairs' ? '계단 우선' : '엘리베이터 우선');
@@ -1923,14 +2634,20 @@
         isSimRunning = Boolean(this.nav.isSimulating || this.nav.simPhase === 'waiting_floor_change');
       } else {
         const r = this.curRoute;
-        const sLbl = `${r.start.floor} ${this.formatSectorLabel(r.start)}`;
-        const eLbl = `${r.end.floor} ${this.formatSectorLabel(r.end)}`;
+        const sLbl = this.formatFloorAndSector(r.start.floor, this.formatSectorLabel(r.start));
+        const eLbl = this.formatFloorAndSector(r.end.floor, this.formatSectorLabel(r.end));
         summaryTitle = `${sLbl} → ${eLbl}`;
         isSameFloor = r.start.floor === r.end.floor;
+        hasStairs = Boolean(this.dualPanelRoutes.stairs && this.dualPanelRoutes.stairs.ok);
+        hasElevator = Boolean(this.dualPanelRoutes.elevator && this.dualPanelRoutes.elevator.ok);
+        if (!isSameFloor) {
+          if (!hasElevator && hasStairs) this.routeMode = 'stairs';
+          else if (!hasStairs && hasElevator) this.routeMode = 'elevator';
+        }
         activeMode = this.routeMode === 'stairs' ? 'stairs' : 'elevator';
         const curM = this.estimatePanelRouteMetrics(r, activeMode);
-        const stM = this.dualPanelRoutes.stairs ? this.estimatePanelRouteMetrics(this.dualPanelRoutes.stairs, 'stairs') : null;
-        const elM = this.dualPanelRoutes.elevator ? this.estimatePanelRouteMetrics(this.dualPanelRoutes.elevator, 'elevator') : null;
+        const stM = hasStairs ? this.estimatePanelRouteMetrics(this.dualPanelRoutes.stairs, 'stairs') : null;
+        const elM = hasElevator ? this.estimatePanelRouteMetrics(this.dualPanelRoutes.elevator, 'elevator') : null;
         stairsMin = stM ? stM.minutes : curM.minutes;
         elvMin = elM ? elM.minutes : curM.minutes;
         const modeTag = isSameFloor ? '같은 층 복도' : (activeMode === 'stairs' ? '계단 경로' : '엘리베이터 경로');
@@ -1942,21 +2659,33 @@
       if (this.dom.routeSummaryText) this.dom.routeSummaryText.textContent = summaryTitle;
       if (this.dom.routeMetricText) this.dom.routeMetricText.textContent = metricText;
 
+      const bldgHasAnyElv = Boolean(
+        this.curData &&
+          Array.isArray(this.curData.verticalShafts) &&
+          this.curData.verticalShafts.some((sh) => sh.type === 'elevator')
+      );
+
       // 같은 층 이동 시 [계단 / 엘리베이터] 스위치 자동 숨김!
       if (this.dom.transitSwitchRow) {
         this.dom.transitSwitchRow.classList.toggle('hidden', isSameFloor);
       }
       if (this.dom.modeStairsBtn) {
-        const isSt = activeMode === 'stairs';
+        const isSt = hasStairs && activeMode === 'stairs';
+        this.dom.modeStairsBtn.disabled = !isSameFloor && !hasStairs;
         this.dom.modeStairsBtn.classList.toggle('active', isSt);
         this.dom.modeStairsBtn.setAttribute('aria-selected', String(isSt));
-        if (this.dom.modeStairsEta) this.dom.modeStairsEta.textContent = `${stairsMin}분`;
+        if (this.dom.modeStairsEta) this.dom.modeStairsEta.textContent = hasStairs ? `${stairsMin}분` : '미지원';
       }
       if (this.dom.modeElevatorBtn) {
-        const isEl = activeMode !== 'stairs';
+        const isEl = hasElevator && activeMode !== 'stairs';
+        this.dom.modeElevatorBtn.disabled = !isSameFloor && !hasElevator;
         this.dom.modeElevatorBtn.classList.toggle('active', isEl);
         this.dom.modeElevatorBtn.setAttribute('aria-selected', String(isEl));
-        if (this.dom.modeElevatorEta) this.dom.modeElevatorEta.textContent = `${elvMin}분`;
+        if (this.dom.modeElevatorEta) {
+          this.dom.modeElevatorEta.textContent = hasElevator
+            ? `${elvMin}분`
+            : (bldgHasAnyElv ? '미연결' : '미설치');
+        }
       }
 
       if (this.dom.simToggleBtn) {
@@ -2364,6 +3093,24 @@
         this.endId = endSec ? endSec.id : activeRoute.endNode.id;
         this.routeMode = this.nav.activeRouteMode === 'stairs' ? 'stairs' : 'elevator';
 
+        // 2단 검색창 엔드포인트 동기화 (타 건물 연속 경로 진행 중일 때는 목적지 타 건물 정보 보존!)
+        this.originEndpoint = startSec
+          ? this.makeEndpointFromSector(this.curData, startSec)
+          : this.makeEndpointFromBuildingMeta(this.curData.buildingId, this.curData.name, {
+              sectorId: activeRoute.startNode.id,
+              floorId: activeRoute.startNode.floor,
+              roomQuery: activeRoute.startNode.roomNumber || activeRoute.startNode.name,
+            });
+        if (!this.pendingCrossBuilding) {
+          this.destEndpoint = endSec
+            ? this.makeEndpointFromSector(this.curData, endSec)
+            : this.makeEndpointFromBuildingMeta(this.curData.buildingId, this.curData.name, {
+                sectorId: activeRoute.endNode.id,
+                floorId: activeRoute.endNode.floor,
+                roomQuery: activeRoute.endNode.roomNumber || activeRoute.endNode.name,
+              });
+        }
+
         const floors = Array.from(new Set((activeRoute.floorSegments || []).map((s) => s.floor)));
         this.curRoute = { ok: true, floors };
 
@@ -2380,6 +3127,7 @@
 
       this.syncSharedTransitionBarUI();
       this.renderSharedGpsConfirmBanner();
+      this.updateSearchHeaderMode();
       this.updateGuideHintBanner();
       this.updateRouteControlBarUI();
       this.renderFloor();
@@ -2779,6 +3527,7 @@
       this.pendingAutoSector = topSector;
       this.pendingMappedXY = { x: snapped.x, y: snapped.y, floor: this.curFloor };
       this.startId = topSector.id;
+      this.originEndpoint = this.makeEndpointFromSector(this.curData, topSector);
       this.liveGpsPos = {
         buildingId: this.curData.buildingId,
         floor: this.curFloor,
@@ -2787,6 +3536,7 @@
         snappedTo: 'auto',
       };
 
+      this.updateSearchHeaderMode({ forceSyncInputs: true });
       if (this.endId && this.endId !== this.startId) {
         this.computePanelDualRoutesAndRender();
       } else {
@@ -2819,6 +3569,8 @@
           roomNumber: sec.roomNumber || sec.shortLabel || sec.name,
           roomName: sec.name || sec.id,
         });
+        this.originEndpoint = this.makeEndpointFromSector(this.curData, sec);
+        this.updateSearchHeaderMode({ forceSyncInputs: true });
       }
       this.hidePmConfirmBanner();
       if (sec) this.notify(`✅ 현재 위치를 [${this.curData.name} ${sec.floor} ${this.formatSectorLabel(sec)}]로 확정했습니다.`);
@@ -2845,8 +3597,10 @@
           global.IndoorGpsEngine.calibrateToPanelSector(this.curData.buildingId, fl, sector, rawGps?.lat, rawGps?.lng);
           this.pendingAutoSector = sector;
           this.startId = sector.id;
+          this.originEndpoint = this.makeEndpointFromSector(this.curData, sector);
           this.liveGpsPos = { buildingId: this.curData.buildingId, floor: this.curFloor, x: sector.center[0], y: sector.center[1], snappedTo: 'calibrated' };
           this.hidePmConfirmBanner();
+          this.updateSearchHeaderMode({ forceSyncInputs: true });
           if (this.endId && this.endId !== this.startId) this.computePanelDualRoutesAndRender();
           else {
             this.updateGuideHintBanner();

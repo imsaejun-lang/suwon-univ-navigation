@@ -11147,9 +11147,15 @@ button {
   flex-shrink: 0;
 }
 
-.pm-unified-search-box {
+.pm-header-search-area {
   position: relative;
   flex: 1;
+  min-width: 0;
+}
+
+.pm-unified-search-box {
+  position: relative;
+  width: 100%;
   min-width: 0;
   display: flex;
   align-items: center;
@@ -11159,6 +11165,144 @@ button {
   padding: 0 10px;
   height: 40px;
   transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pm-unified-search-box.hidden {
+  display: none !important;
+}
+
+/* 출발/도착 선택 시 전환되는 네이버 지도식 2단 검색창 + 우측 원형 [↑↓] 스왑 버튼 */
+.pm-dual-search-box {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 12px;
+  overflow: visible;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pm-dual-search-box:focus-within {
+  border-color: #08386b;
+  box-shadow: 0 0 0 3px rgba(8, 56, 107, 0.11);
+}
+
+.pm-dual-search-box.hidden {
+  display: none !important;
+}
+
+.pm-ds-fields {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.pm-ds-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 46px 0 12px;
+  min-width: 0;
+}
+
+.pm-ds-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.pm-ds-dot.start {
+  border: 2.2px solid #0068ff;
+}
+
+.pm-ds-dot.end {
+  border: 2.2px solid #f43f5e;
+}
+
+.pm-ds-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: inherit;
+  font-size: 13.2px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.pm-ds-input::placeholder {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.pm-ds-clear {
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  border: none;
+  background: #cbd5e1;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.pm-ds-clear.hidden {
+  display: none !important;
+}
+
+.pm-ds-divider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 0 10px;
+}
+
+.pm-ds-swap-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+  transition: transform 0.18s ease, border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  z-index: 2;
+}
+
+.pm-ds-swap-btn:hover {
+  border-color: #08386b;
+  color: #08386b;
+  background: #f8fafc;
+}
+
+.pm-ds-swap-btn:active {
+  transform: translateY(-50%) scale(0.92);
+}
+
+.pm-transit-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #94a3b8;
 }
 
 .pm-unified-search-box:focus-within {

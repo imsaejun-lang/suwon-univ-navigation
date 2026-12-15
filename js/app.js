@@ -3021,15 +3021,29 @@
       dom.floorSelectRoomDropdown.addEventListener('change', (e) => {
         const roomId = e.target.value;
         state.floorSelectState.matchedRoomId = roomId;
+        const bldId = state.floorSelectState.buildingId || 'it_college';
+        const bldObj = CAMPUS_NODES[bldId];
+        const bldName = bldObj ? bldObj.name : '건물';
         const roomNode =
-          window.IT_COLLEGE_INDOOR_DATA && window.IT_COLLEGE_INDOOR_DATA.nodes[roomId];
+          bldId === 'it_college' && window.IT_COLLEGE_INDOOR_DATA
+            ? window.IT_COLLEGE_INDOOR_DATA.nodes[roomId]
+            : null;
         if (roomNode) {
           state.floorSelectState.matchedRoomNumber = roomNode.roomNumber;
           if (dom.floorSelectAutoRoomText) {
-            dom.floorSelectAutoRoomText.textContent = `IT대학 ${roomNode.roomNumber} 앞`;
+            dom.floorSelectAutoRoomText.textContent = `${bldName} ${roomNode.roomNumber} 앞`;
           }
-          updateFloorSelectIntegratedPreview();
+        } else {
+          const selectedOpt = e.target.options && e.target.options[e.target.selectedIndex];
+          const optLabel = selectedOpt
+            ? selectedOpt.textContent.replace(/^\[[^\]]+\]\s*/, '').trim()
+            : roomId;
+          state.floorSelectState.matchedRoomNumber = optLabel;
+          if (dom.floorSelectAutoRoomText) {
+            dom.floorSelectAutoRoomText.textContent = `${bldName} ${optLabel} 앞`;
+          }
         }
+        updateFloorSelectIntegratedPreview();
       });
     }
 
@@ -3099,9 +3113,20 @@
   }
 
   /**
-   * 해당 건물에 실제로 존재하는 층수 목록만 추출 (예: IT대학 1층, 2층, 3층, 4층, 5층)
+   * 해당 건물에 실제로 존재하는 층수 목록만 추출 (suwon_building_maps_revised 전 23개동 반영)
    */
   function getAvailableFloorsForBuilding(buildingId) {
+    if (panelMapIndoor && panelMapIndoor.catalog && Array.isArray(panelMapIndoor.catalog.buildings)) {
+      const panelId =
+        window.PanelMapIndoorController &&
+        window.PanelMapIndoorController.resolvePanelBuildingId(buildingId);
+      const meta = panelMapIndoor.catalog.buildings.find(
+        (item) => item.id === panelId || item.id === buildingId
+      );
+      if (meta && Array.isArray(meta.floorOrder) && meta.floorOrder.length > 0) {
+        return meta.floorOrder.slice();
+      }
+    }
     if (buildingId === 'it_college' && window.IT_COLLEGE_INDOOR_DATA) {
       return ['1F', '2F', '3F', '4F', '5F'];
     }
@@ -3114,7 +3139,7 @@
 
     // floors 문자열(예: "지상 1층 ~ 5층", "지하 1층 ~ 지상 6층")에서 지상 층수 파싱
     const maxMatch = (b.floors || '').match(/(\d+)층\s*$/);
-    const maxF = maxMatch ? Math.min(9, Math.max(1, parseInt(maxMatch[1], 10))) : 5;
+    const maxF = maxMatch ? Math.min(14, Math.max(1, parseInt(maxMatch[1], 10))) : 5;
     const list = [];
     for (let f = 1; f <= maxF; f++) {
       list.push(`${f}F`);
@@ -3122,7 +3147,7 @@
     return list;
   }
 
-  function openFloorSelectModal(buildingId = 'it_college', defaultFloor = '3F') {
+  function openFloorSelectModal(buildingId = 'it_college', defaultFloor = '1F') {
     if (!dom.floorSelectModal) return;
 
     const targetBldId = CAMPUS_NODES[buildingId] ? buildingId : 'it_college';
@@ -3144,6 +3169,13 @@
 
     renderFloorSelectModalFloors(targetBldId, defaultFloor);
     dom.floorSelectModal.classList.remove('hidden');
+    if (panelMapIndoor && !panelMapIndoor.catalog) {
+      panelMapIndoor.ensureCatalog().then(() => {
+        if (dom.floorSelectModal && !dom.floorSelectModal.classList.contains('hidden') && state.floorSelectState.buildingId === targetBldId) {
+          renderFloorSelectModalFloors(targetBldId, state.floorSelectState.selectedFloor || defaultFloor);
+        }
+      }).catch(() => {});
+    }
     if (window.lucide) window.lucide.createIcons();
   }
 
@@ -3186,7 +3218,8 @@
   }
 
   function matchRoomForSelectedFloor(buildingId, floorId) {
-    const floorNum = parseInt(floorId, 10) || 3;
+    const floorNum = parseInt(String(floorId).replace(/^B/i, ''), 10) || 1;
+    const floorKo = String(floorId || '1F').replace(/^B(\d+)F$/i, '지하 $1층').replace(/F$/i, '층');
 
     if (buildingId === 'it_college' && indoorNav && indoorNav.router) {
       const matchedRoom = indoorNav.router.matchRoomByGpsAndFloor(
@@ -3202,7 +3235,7 @@
         state.floorSelectState.matchedRoomId = matchedRoom.id;
         state.floorSelectState.matchedRoomNumber = matchedRoom.roomNumber;
         if (dom.floorSelectAutoRoomText) {
-          dom.floorSelectAutoRoomText.textContent = `GPS 위치 대조 결과: IT대학 ${floorId.replace('F', '층')} ${matchedRoom.name}`;
+          dom.floorSelectAutoRoomText.textContent = `GPS 위치 대조 결과: IT대학 ${floorKo} ${matchedRoom.name}`;
         }
       }
 
@@ -3216,16 +3249,69 @@
       }
     } else {
       const b = CAMPUS_NODES[buildingId];
-      const defaultRoomNum = `${floorNum}01호`;
-      state.floorSelectState.matchedRoomId = `room_${floorNum}01`;
+      const bName = b ? b.name : '건물';
+      const panelId =
+        window.PanelMapIndoorController &&
+        window.PanelMapIndoorController.resolvePanelBuildingId(buildingId);
+
+      // 먼저 즉시 표시용 기본값 세팅 후, 전 건물 도식화 데이터에서 실제 층별 공간 GPS 매칭 적용!
+      const defaultRoomNum = `${floorKo} 중앙 복도`;
+      state.floorSelectState.matchedRoomId = null;
       state.floorSelectState.matchedRoomNumber = defaultRoomNum;
       if (dom.floorSelectAutoRoomText) {
-        dom.floorSelectAutoRoomText.textContent = `GPS 위치 대조 결과: ${b ? b.name : '건물'} ${floorNum}층 ${defaultRoomNum}`;
+        dom.floorSelectAutoRoomText.textContent = `GPS 위치 대조 중: ${bName} ${floorKo}`;
       }
-      if (dom.floorSelectRoomDropdown) {
+
+      if (panelMapIndoor && panelId && window.SuwonBuildingMap) {
+        panelMapIndoor
+          .loadBuildingDataById(panelId)
+          .then((data) => {
+            if (
+              !data ||
+              state.floorSelectState.buildingId !== buildingId ||
+              state.floorSelectState.selectedFloor !== floorId
+            ) {
+              return;
+            }
+            const fl = window.SuwonBuildingMap.getFloor(data, floorId);
+            if (!fl) return;
+            const sectors = window.SuwonBuildingMap.listSectors(data, floorId, { excludeVoids: true })
+              .filter((s) => s.corridorNodeId && s.type !== 'stairs' && s.type !== 'elevator');
+            let matchedSec = sectors[0] || null;
+            if (window.IndoorGpsEngine && sectors.length) {
+              const mapped = window.IndoorGpsEngine.gpsToPanelSvgXY(
+                data.buildingId,
+                fl,
+                state.userPosition.lat,
+                state.userPosition.lng
+              );
+              const nearest = window.IndoorGpsEngine.findNearestPanelSectors(fl, mapped.x, mapped.y, 1);
+              if (nearest && nearest[0] && nearest[0].sector) matchedSec = nearest[0].sector;
+            }
+            if (matchedSec) {
+              const secLbl = panelMapIndoor.formatSectorLabel(matchedSec);
+              state.floorSelectState.matchedRoomId = matchedSec.id;
+              state.floorSelectState.matchedRoomNumber = secLbl;
+              if (dom.floorSelectAutoRoomText) {
+                dom.floorSelectAutoRoomText.textContent = `GPS 위치 대조 결과: ${bName} ${floorKo} ${secLbl}`;
+              }
+            }
+            if (dom.floorSelectRoomDropdown && sectors.length) {
+              dom.floorSelectRoomDropdown.innerHTML = sectors
+                .slice(0, 40)
+                .map((s) => {
+                  const lbl = panelMapIndoor.formatSectorLabel(s);
+                  return `<option value="${s.id}" ${matchedSec && s.id === matchedSec.id ? 'selected' : ''}>[${floorId}] ${lbl}</option>`;
+                })
+                .join('');
+            }
+            updateFloorSelectIntegratedPreview();
+          })
+          .catch(() => {});
+      } else if (dom.floorSelectRoomDropdown) {
         const sampleRooms = [1, 2, 3, 5, 8, 10].map((n) => {
           const numStr = `${floorNum}${String(n).padStart(2, '0')}호`;
-          return `<option value="room_${floorNum}${String(n).padStart(2, '0')}">${floorNum}층 ${numStr}</option>`;
+          return `<option value="room_${floorNum}${String(n).padStart(2, '0')}">${floorKo} ${numStr}</option>`;
         });
         dom.floorSelectRoomDropdown.innerHTML = sampleRooms.join('');
       }
@@ -3283,32 +3369,55 @@
       'room_310';
 
     const isSameBuilding =
-      bldId === 'it_college' &&
-      (state.selectedDestId === 'it_college' ||
-        (state.targetRoomMeta && state.targetRoomMeta.buildingId === 'it_college'));
+      Boolean(state.selectedDestId && state.selectedDestId === bldId) ||
+      Boolean(state.targetRoomMeta && state.targetRoomMeta.buildingId === bldId);
+    const hasPanelMap = Boolean(
+      panelMapIndoor &&
+        window.PanelMapIndoorController &&
+        window.PanelMapIndoorController.hasBuilding(bldId)
+    );
 
-    // [시나리오 1] 실내 동일 건물 내 이동 (예: IT대학 3층 308호 ➔ IT대학 3층 310호 또는 타 층 강의실)
-    // 1층 출입구를 절대 거치지 않고, 3층 내 위치(308호)에서 310호로 복도 직통 순수 실내 도식화 경로 안내!
-    if (isSameBuilding && indoorNav) {
+    // [시나리오 1] 실내 동일 건물 내 이동 (IT대학 + 수원대 전 건물 23개동 일괄 지원!)
+    if (isSameBuilding) {
       dom.floorSelectModal?.classList.add('hidden');
-      indoorNav.open({
-        directionMode: 'indoor',
-        startRoomId: startRoomId,
-        destRoomId: targetRoomId,
-        roomId: targetRoomId,
-        initialFloor: chosenFloor,
-        headless: true,
-        isRealGpsNavigating: false,
-        speak: true,
-      });
-      if (panelMapIndoor) {
-        await panelMapIndoor.openFromIndoorNav({ floorId: chosenFloor, browseOnly: false });
+      if (bldId === 'it_college' && indoorNav) {
+        indoorNav.open({
+          directionMode: 'indoor',
+          startRoomId: startRoomId,
+          destRoomId: targetRoomId,
+          roomId: targetRoomId,
+          initialFloor: chosenFloor,
+          headless: true,
+          isRealGpsNavigating: false,
+          speak: true,
+        });
+        if (panelMapIndoor) {
+          await panelMapIndoor.openFromIndoorNav({ floorId: chosenFloor, browseOnly: false });
+        }
+        return;
       }
-      return;
+      if (hasPanelMap) {
+        const roomQuery =
+          (state.targetRoomMeta && state.targetRoomMeta.buildingId === bldId
+            ? state.targetRoomMeta.roomNumber || state.targetRoomMeta.name
+            : null);
+        await panelMapIndoor.open({
+          buildingId: bldId,
+          floorId: chosenFloor,
+          roomQuery,
+          browseOnly: true,
+        });
+        if (panelMapIndoor.curData) {
+          const originSec =
+            (startRoomId && window.SuwonBuildingMap.findSector(panelMapIndoor.curData, startRoomId)) ||
+            panelMapIndoor.findNearestEntranceSector(panelMapIndoor.curData, state.userPosition.lat, state.userPosition.lng);
+          if (originSec) panelMapIndoor.setOriginSector(originSec);
+        }
+        return;
+      }
     }
 
-    // [시나리오 2] 실내에서 야외/타 건물로 이동 (예: IT대학 3층 308호 ➔ 정문)
-    // 3층 내 현재 위치(308호)에서 출발 ➔ 3층 계단/엘리베이터 ➔ 출입구 ➔ 야외 도로 순서로 안내!
+    // [시나리오 2] 실내에서 야외/타 건물로 이동 (전 건물 23개동 실내 출구 탈출 ➔ 야외 ➔ 목표 건물 연속 안내!)
     const targetOutdoorDestId =
       state.selectedDestId && state.selectedDestId !== bldId ? state.selectedDestId : 'future_innovation';
     const destNode = CAMPUS_NODES[targetOutdoorDestId] || CAMPUS_NODES.future_innovation;
@@ -3327,7 +3436,7 @@
       snapStage: 2,
     });
 
-    // 2. IT대학인 경우 도식화 실내 지도를 '실내 호실 출발(exit)' 모드로 즉시 열어 안내!
+    // 2. 출발 건물 도식화 실내 지도를 '출구 이동(실내외 연속)' 모드로 즉시 열어 안내!
     if (bldId === 'it_college' && indoorNav) {
       const exitEnt = indoorNav.router.resolveEntranceForOutdoorOrigin(
         targetOutdoorDestId,
@@ -3348,6 +3457,32 @@
       });
       if (panelMapIndoor) {
         await panelMapIndoor.openFromIndoorNav({ floorId: chosenFloor, browseOnly: false });
+      }
+    } else if (hasPanelMap) {
+      await panelMapIndoor.open({
+        buildingId: bldId,
+        floorId: chosenFloor,
+        browseOnly: true,
+      });
+      if (panelMapIndoor.curData) {
+        const originSec =
+          (startRoomId && window.SuwonBuildingMap.findSector(panelMapIndoor.curData, startRoomId)) ||
+          panelMapIndoor.findNearestEntranceSector(panelMapIndoor.curData, state.userPosition.lat, state.userPosition.lng);
+        if (originSec) {
+          panelMapIndoor.startId = originSec.id;
+          panelMapIndoor.originEndpoint = panelMapIndoor.makeEndpointFromSector(panelMapIndoor.curData, originSec);
+          panelMapIndoor.startCrossBuildingExitRoute({
+            targetPanelId: window.PanelMapIndoorController.resolvePanelBuildingId(targetOutdoorDestId) || targetOutdoorDestId,
+            targetCampusId: targetOutdoorDestId,
+            targetBuildingName: destNode.name,
+            roomQuery: state.targetRoomMeta && state.targetRoomMeta.buildingId === targetOutdoorDestId
+              ? state.targetRoomMeta.roomNumber
+              : null,
+            floorId: state.targetRoomMeta && state.targetRoomMeta.buildingId === targetOutdoorDestId
+              ? state.targetRoomMeta.floor
+              : null,
+          });
+        }
       }
     } else {
       showToast(
@@ -3425,22 +3560,24 @@
     it_college: ['it', 'it대', 'it대학', '아이티', '아이티대', '아이티대학', '지능형', '지능형sw', 'sw', '소프트웨어', '컴공', '컴퓨터', '정보보호', '데이터과학'],
     global_business: ['경상', '경상관', '글로벌경상', '글로벌경상관', '경상대', '경영', '경제', '회계', '호텔'],
     future_innovation: ['미래', '미래관', '미래혁신', '미래혁신관', '혁신관', '디자인', '전자', '기계'],
-    main_building: ['본관', '대학본관', '본부', '총장실', '교무처'],
+    main_building: ['본관', '대학본관', '본부', '대학본부', '총장실', '교무처'],
     central_library: ['중도', '도서관', '중앙도서관', '열람실'],
-    student_union: ['학회관', '학생회관', '학식', '학생식당'],
-    engineering_1: ['1공학', '제1공학', '제1공학관', '1공대', '공대1', '건축', '토목'],
-    engineering_2: ['2공학', '제2공학', '제2공학관', '2공대', '공대2', '산공', '도시'],
-    innovation_eng: ['혁신공학', '혁신공과', '혁신공과대학', '4공학', '제4공학'],
-    humanities: ['인문', '인문대', '인문사회', '인문사회대학', '법정', '법대', '행정'],
-    natural_science: ['자과', '자과대', '자연', '자연대', '자연과학', '자연과학대학'],
-    global_talent: ['글로벌', '글로벌인재', '글로벌인재대학', '외국어'],
+    student_union: ['학회관', '학생회관', '학관', '학식', '학생식당'],
+    eng_building_1: ['1공학', '제1공학', '제1공학관', '1공대', '공대1', '건축', '토목'],
+    eng_building_2: ['2공학', '제2공학', '제2공학관', '2공대', '공대2', '산공', '도시'],
+    eng_main: ['혁신공학', '혁신공과', '혁신공과대학', '공대본관', '공과대학', '4공학', '제4공학'],
+    humanities_college: ['인문', '인문대', '인문대학', '인문사회', '인문사회대학', '인문사회융합대학'],
+    law_college: ['법정', '법대', '법정대', '법정대학', '사회관', '행정'],
+    science_college: ['자과', '자과대', '자연', '자연대', '자연과학', '자연과학대학', '자연과학관', '라이프케어'],
+    global_talent: ['글로벌인재', '글로벌인재대학', '생활과학', '생활과학대학', '외국어'],
     amaranth_hall: ['복지관', '아마랜스', '아마랜스홀', '아마란스', '아마란스홀', '문화예술'],
-    dormitory: ['기숙사', '고운학사', '생활관'],
-    fine_arts: ['미대', '미술', '미술대학', '조형', '조형관'],
+    dormitory: ['기숙사', '고운기숙사', '고운학사', '생활관'],
+    art_college: ['미대', '미술', '미술대학', '디자인앤아트'],
+    sculpture_hall: ['조형', '조형관'],
     music_college: ['음대', '음악', '음악대학', '벨칸토'],
-    physical_edu: ['체대', '체육', '체육대학', '무용'],
-    ace_edu: ['ace', '에이스', '교양', '교양학관', 'ace교육관'],
-    advanced_science: ['고운첨단', '첨단과학', '연구원', '고운첨단과학기술연구원'],
+    sports_college: ['체대', '체육', '체육대학', '체육관', '무용'],
+    lecture_hall: ['ace', '에이스', '종강', '종합강의동', '교양', '교양학관', 'ace교육관'],
+    advanced_tech_inst: ['고운첨단', '첨단과학', '연구원', '고운첨단과학기술연구원'],
   };
 
   /**
@@ -3454,7 +3591,7 @@
   }
 
   /**
-   * 스마트 검색 파서: 건물 축약어 + 호실/층수 숫자 조합을 자동 분석
+   * 스마트 검색 파서: 건물 축약어 + 호실/층수 숫자 조합을 자동 분석 (지하 B101~B399 포함, 전 건물 지원)
    */
   function parseSmartSearchQuery(rawQuery) {
     const trimmed = String(rawQuery || '').trim();
@@ -3463,13 +3600,14 @@
     const lower = trimmed.toLowerCase();
     const compact = lower.replace(/\s+/g, '');
 
-    // 패턴 1: [건물 키워드(선택)] + [숫자 3자리(예: 310, 308, 201, 102)] + [호/층(선택)]
-    const comboMatch = compact.match(/^([a-z가-힣]*?)([1-9]\d{2})(?:호|층|실|강의실)?$/);
+    // 패턴 1: [건물 키워드(선택)] + [호실 숫자(예: 310, 205, b214)] + [호/층(선택)]
+    const comboMatch = compact.match(/^([a-z가-힣0-9]*?)(b[1-3]\d{2}|[1-9]\d{2})(?:호|층|실|강의실)?$/i);
     if (comboMatch) {
       const rawPrefix = comboMatch[1];
-      const roomDigits = comboMatch[2];
-      const floorNum = parseInt(roomDigits.charAt(0), 10);
-      const floorId = `${floorNum}F`;
+      const roomDigits = comboMatch[2].toUpperCase();
+      const isBasement = roomDigits.startsWith('B');
+      const floorNum = parseInt(isBasement ? roomDigits.charAt(1) : roomDigits.charAt(0), 10);
+      const floorId = isBasement ? `B${floorNum}F` : `${floorNum}F`;
 
       let matchedBuildingId = null;
       if (!rawPrefix) {
@@ -3477,18 +3615,21 @@
         matchedBuildingId = 'it_college';
       } else {
         const cleanPrefix = stripKoreanBuildingSuffixes(rawPrefix) || rawPrefix;
+        let bestLen = -1;
         for (const [bldId, aliases] of Object.entries(BUILDING_SMART_ALIASES)) {
-          if (
-            aliases.some(
-              (a) =>
-                a === rawPrefix ||
-                a === cleanPrefix ||
-                a.startsWith(cleanPrefix) ||
-                cleanPrefix.startsWith(a)
-            )
-          ) {
-            matchedBuildingId = bldId;
-            break;
+          for (const a of aliases) {
+            if (
+              a === rawPrefix ||
+              a === cleanPrefix ||
+              a.startsWith(cleanPrefix) ||
+              cleanPrefix.startsWith(a)
+            ) {
+              const scoreLen = a === rawPrefix || a === cleanPrefix ? 100 + a.length : a.length;
+              if (scoreLen > bestLen) {
+                bestLen = scoreLen;
+                matchedBuildingId = bldId;
+              }
+            }
           }
         }
         if (!matchedBuildingId) {
@@ -3988,24 +4129,26 @@
       dom.autocompleteList.appendChild(li);
     });
 
-    // B) 타 단과대 건물 + 호실 번호 조합 매칭 결과 (예: '경상 201' -> 글로벌경상관 2층 201호, '미래 102' -> 미래혁신관 1층 102호)
-    smartOtherBuildingRooms.forEach(({ building, roomNumber, floorNum }) => {
+    // B) 타 단과대 건물 + 호실 번호 조합 매칭 결과 (예: '경상 201', '미래 102', '음대 b214' -> 전 건물 도식화 실내지도 연동!)
+    smartOtherBuildingRooms.forEach(({ building, roomNumber, floorNum, floorId }) => {
+      const resolvedFloorId = floorId || `${floorNum}F`;
+      const resolvedFloorKo = resolvedFloorId.replace(/^B(\d+)F$/i, '지하 $1층').replace(/F$/i, '층');
       const li = document.createElement('li');
       li.className = 'autocomplete-item indoor-room-ac-item';
       li.dataset.buildingId = building.id;
       li.innerHTML = `
         <div class="ac-left">
-          <div class="ac-icon-circle indoor-room-icon">${floorNum}F</div>
+          <div class="ac-icon-circle indoor-room-icon">${resolvedFloorId}</div>
           <div class="ac-text-wrap">
             <div class="ac-title-row">
-              <span class="ac-name">${building.name} ${floorNum}층 ${roomNumber}</span>
-              <span class="ac-category indoor-badge-cat">${floorNum}층 호실 자동인식</span>
+              <span class="ac-name">${building.name} ${resolvedFloorKo} ${roomNumber}</span>
+              <span class="ac-category indoor-badge-cat">도식화 실내지도 · ${resolvedFloorKo}</span>
             </div>
-            <div class="ac-desc">${building.fullName} · ${building.name} 입구까지 최단 경로 및 ${floorNum}층 안내</div>
+            <div class="ac-desc">${building.fullName} · ${building.name} 입구까지 최단 경로 및 ${resolvedFloorKo} 도식화 안내</div>
           </div>
         </div>
         <div class="ac-right">
-          <span class="ac-dist">${floorNum}층 ${roomNumber}</span>
+          <span class="ac-dist">${resolvedFloorKo} ${roomNumber}</span>
           <span class="ac-go-tag indoor-go-tag">선택 &rarr;</span>
         </div>
       `;
@@ -4020,15 +4163,15 @@
         state.targetRoomMeta = {
           buildingId: building.id,
           roomNumber,
-          floor: `${floorNum}F`,
-          name: `${floorNum}층 ${roomNumber}`,
+          floor: resolvedFloorId,
+          name: `${resolvedFloorKo} ${roomNumber}`,
           title: `${building.name} ${roomNumber}`,
         };
         recordRecentSearch({
           type: 'room',
           buildingId: building.id,
           roomNumber,
-          floor: `${floorNum}F`,
+          floor: resolvedFloorId,
           title: `${building.name} ${roomNumber}`,
         });
         openBuildingDetailView(building.id, { room: state.targetRoomMeta });
@@ -5138,7 +5281,7 @@
     // (IT대학은 IndoorNavigator 단일 엔진과 100% 실시간 공유)
     if (window.PanelMapIndoorController && window.SuwonBuildingMap) {
       panelMapIndoor = new window.PanelMapIndoorController({
-        baseUrl: './suwon-univ-navigation-penelmap/suwon_building_maps',
+        baseUrl: './suwon-univ-navigation-penelmap/suwon_building_maps_revised',
         indoorNav,
         onShowToast: (msg) => showToast(msg),
         onSpeak: (text) => {
@@ -5195,6 +5338,8 @@
         },
       });
       window.panelMapIndoor = panelMapIndoor;
+      // 전 23개동 카탈로그(층수 목록) 백그라운드 선로딩으로 층 선택 모달·야외 검색 연동 즉시 활성화
+      panelMapIndoor.ensureCatalog().catch(() => {});
     }
 
     loadSavedPlaces();
