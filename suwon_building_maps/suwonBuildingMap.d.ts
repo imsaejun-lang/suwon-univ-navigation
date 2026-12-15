@@ -61,6 +61,7 @@ export interface BuildingData {
   campusNo: string;
   name: string;
   englishName: string;
+  mainEntranceFloor?: string;
   floorOrder: string[];
   floors: Record<string, FloorData>;
   verticalShafts: VerticalShaft[];

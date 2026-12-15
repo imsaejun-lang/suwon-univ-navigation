@@ -62,13 +62,14 @@ python -m http.server 8089
    - **계단 (`stairs`)**: 초록색(`#bbf7d0` / `#16a34a`) + 디딤판(`#layer-stair-treads`)
    - **화장실**: 남자 찐한 바다파랑(`#0369a1` `♂ 남`), 여자 핑크(`#ec4899` `♀ 여`)
    - **엘리베이터 (`elevator`)**: 보라(`#ede9fe` / `ELV`)
+   - **출입구 (`entrance`, `#layer-entrances`)**: 외벽(`#layer-outer-wall`) 위에 민트색 출입구 개구부(`#ccfbf1` / `#0d9488`, `주출입구`/`부출입구`/`출입구`)로 표시되며, 각 건물의 주출입구 층은 `mainEntranceFloor` 필드(예: 미래혁신관은 `"2F"`)로 제공
    - **학과사무실/행정(`office`)**, **휴게실(`lounge`)**, **대극장/체육관(`auditorium`)**, **편의시설(`facility`)**, **뚫린공간(`void`, `OPEN`/`ROOF` 빗금)** 구분
 
 2. **절대 다른 방으로 번지지 않는 독립 섹터 구조**
    - 모든 강의실과 시설은 단일 닫힌 `<path class="sector-path">` 로 분리되어 있으며 아래 `data-*` 속성을 가집니다.
    - `id="sector-<sectorId>"`
    - `data-sector-id`: 고유 섹터 ID (예: `"3F_room_308"`)
-   - `data-type`: `"classroom" | "office" | "lounge" | "facility" | "auditorium" | "restroom_men" | "restroom_women" | "stairs" | "elevator" | "void"`
+   - `data-type`: `"classroom" | "office" | "lounge" | "facility" | "auditorium" | "restroom_men" | "restroom_women" | "stairs" | "elevator" | "entrance" | "void"`
    - `data-room-number`: 호수 (예: `"308"`, 없으면 `""`)
    - `data-name`: 전체 명칭
    - `data-corridor-node`: 이 방의 문 앞과 연결된 복도 그래프 노드 ID

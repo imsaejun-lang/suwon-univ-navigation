@@ -197,6 +197,7 @@
         <span><i class="sw" style="background:#7cb9ff;border-color:#1d4ed8;"></i>선택/경로 지정실</span>
         <span><i class="sw" style="background:#bbf7d0;border-color:#16a34a;"></i>계단</span>
         <span><i class="sw" style="background:#ede9fe;border-color:#7c3aed;"></i>엘리베이터</span>
+        <span><i class="sw" style="background:#ccfbf1;border-color:#0d9488;"></i>출입구</span>
         <span><i class="sw" style="background:#0369a1;"></i>남자화장실</span>
         <span><i class="sw" style="background:#ec4899;"></i>여자화장실</span>
       </div>
@@ -326,13 +327,16 @@
           startId = null; endId = null; curRoute = null;
           routeLogEl.textContent = '건물이 로드되었습니다. 공간을 클릭해 색칠 및 경로를 확인하세요.';
           var fids = SuwonBuildingMap.getFloorIds(data);
-          curFloor = fids.indexOf('1F') !== -1 ? '1F' : fids[0];
+          var mainEntFl = data.mainEntranceFloor || (fids.indexOf('1F') !== -1 ? '1F' : fids[0]);
+          curFloor = fids.indexOf(mainEntFl) !== -1 ? mainEntFl : (fids.indexOf('1F') !== -1 ? '1F' : fids[0]);
           floorPills.innerHTML = '';
           for (var j = 0; j < fids.length; j++) {
             var btn = document.createElement('button');
             btn.className = 'floor-pill';
             btn.setAttribute('data-floor', fids[j]);
-            btn.textContent = fids[j];
+            var flObj = data.floors && data.floors[fids[j]];
+            var hasEnt = flObj && (flObj.sectors || []).some(function (s) { return s.type === 'entrance'; });
+            btn.textContent = fids[j] + (fids[j] === mainEntFl ? ' · 주입구' : (hasEnt ? ' · 입구' : ''));
             (function (fid) {
               btn.addEventListener('click', function () { curFloor = fid; renderFloor(); });
             })(fids[j]);

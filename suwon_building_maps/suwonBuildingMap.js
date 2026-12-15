@@ -38,7 +38,7 @@
     elevatorStroke: '#7c3aed',
     facility: '#e2e8f0',
     auditorium: '#eef2ff',
-    entranceFill: '#f8fafc',
+    entranceFill: '#ccfbf1',
     entranceStroke: '#0d9488',
     voidFill: '#e2e8f0',
     voidStroke: '#cbd5e1',
@@ -392,6 +392,7 @@
       case 'office': return { fill: PALETTE.officeKey, stroke: PALETTE.innerWall, sw: 1.5 };
       case 'auditorium': return { fill: PALETTE.auditorium, stroke: PALETTE.innerWall, sw: 1.5 };
       case 'facility': return { fill: PALETTE.facility, stroke: PALETTE.innerWall, sw: 1.4 };
+      case 'entrance': return { fill: PALETTE.entranceFill, stroke: PALETTE.entranceStroke, sw: 2.2 };
       case 'void': return { fill: 'url(#sm-hatch-open)', stroke: PALETTE.voidStroke, sw: 1.2 };
       default: return { fill: PALETTE.classroom, stroke: PALETTE.classroomStroke, sw: 1.5 };
     }
@@ -597,6 +598,7 @@
     }
 
     var gSec = svgEl('g', { id: 'layer-sectors' });
+    var gEnt = svgEl('g', { id: 'layer-entrances' });
     var gTreads = svgEl('g', { id: 'layer-stair-treads' });
     var gLabels = svgEl('g', { id: 'layer-labels', 'pointer-events': 'none' });
 
@@ -631,7 +633,8 @@
             opts.onSectorClick(sec, fl, ev);
           });
         }
-        gSec.appendChild(p);
+        if (sec.type === 'entrance') gEnt.appendChild(p);
+        else gSec.appendChild(p);
 
         var b = polyBounds(sec.polygon);
         function appendFittedText(txt, fillCol, strokeCol, strokeW) {
@@ -662,11 +665,15 @@
           var rw = Math.min(22, Math.max(15, b.w * 0.6));
           gLabels.appendChild(svgEl('rect', { x: sec.center[0] - rw / 2, y: sec.center[1] - 7, width: rw, height: 14, rx: 3, fill: '#7c3aed' }));
           gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + 3.2, 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 800, fill: '#ffffff', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, 'ELV'));
+        } else if (sec.type === 'entrance') {
+          var elbl = String(sec.shortLabel || '출입구').trim();
+          if (elbl.length > 5) elbl = elbl.slice(0, 5);
+          gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + 3.8, 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 800, fill: '#0f766e', stroke: '#ffffff', 'stroke-width': 2.6, 'paint-order': 'stroke', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, elbl));
         } else if (isSel) {
           appendSelectedLabel(gLabels, sec);
         } else if (sec.type === 'void' && sec.shortLabel && b.w > 40 && b.h > 22) {
           gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + 4, 'text-anchor': 'middle', 'font-size': Math.min(13, b.w * 0.14).toFixed(1), 'font-weight': 700, fill: '#94a3b8', 'letter-spacing': 1.2, 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, sec.shortLabel));
-        } else if (sec.type === 'office' || sec.type === 'lounge' || sec.type === 'auditorium' || sec.type === 'facility' || sec.type === 'entrance') {
+        } else if (sec.type === 'office' || sec.type === 'lounge' || sec.type === 'auditorium' || sec.type === 'facility') {
           appendFittedText(sec.shortLabel || sec.roomNumber || '', '#1e293b', '#ffffff', 2.2);
         } else if (sec.type === 'classroom' && showAllLabels) {
           appendFittedText(sec.shortLabel || sec.roomNumber || '', '#334155', '#ffffff', 2.0);
@@ -681,6 +688,7 @@
       gOuter.appendChild(svgEl('path', { d: polyToPath(fl.shellBoundary[oi]), fill: 'none', stroke: PALETTE.outerWall, 'stroke-width': 7.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
     }
     svg.appendChild(gOuter);
+    svg.appendChild(gEnt);
     svg.appendChild(gLabels);
 
     if (opts.showCorridorGraph && fl.corridorGraph) {
