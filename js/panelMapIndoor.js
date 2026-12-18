@@ -247,6 +247,7 @@
       this.dom.loadingState = document.getElementById('pmLoadingState');
       this.dom.popover = document.getElementById('pmSectorPopover');
       this.dom.popoverTitle = document.getElementById('pmPopoverTitle');
+      this.dom.popoverSub = document.getElementById('pmPopoverSub');
       this.dom.popoverCloseBtn = document.getElementById('pmPopoverCloseBtn');
       this.dom.popoverStartBtn = document.getElementById('pmPopoverSetStartBtn');
       this.dom.popoverEndBtn = document.getElementById('pmPopoverSetEndBtn');
@@ -260,6 +261,7 @@
       this.dom.routeSheetHeader = document.getElementById('pmRouteSheetHeader');
       this.dom.routeSheetBody = document.getElementById('pmRouteSheetBody');
       this.dom.routeSummaryText = document.getElementById('pmRouteSummaryText');
+      this.dom.routeSubNameText = document.getElementById('pmRouteSubNameText');
       this.dom.routeMetricText = document.getElementById('pmRouteMetricText');
       this.dom.routeFloorChips = document.getElementById('pmRouteFloorChips');
       this.dom.clearRouteBtn = document.getElementById('pmClearRouteBtn');
@@ -1228,8 +1230,8 @@
 
     matchesRoomNumberToken(roomNumber, normToken) {
       if (!roomNumber || !normToken) return false;
-      const clean = String(roomNumber).toLowerCase().replace(/\s+/g, '');
-      const target = String(normToken).toLowerCase().replace(/\s+/g, '').replace(/호$/, '');
+      const clean = String(roomNumber).toLowerCase().replace(/[\s·ㆍ•‧∙]+/g, '');
+      const target = String(normToken).toLowerCase().replace(/[\s·ㆍ•‧∙]+/g, '').replace(/호$/, '');
       if (!target) return false;
       if (clean.replace(/호$/, '') === target) return true;
       return clean
@@ -1240,7 +1242,8 @@
 
     findSectorInBuilding(data, query, preferredFloor = null) {
       if (!data || !query) return null;
-      const rawNorm = String(query).toLowerCase().replace(/\s+/g, '');
+      const normFn = (v) => String(v || '').toLowerCase().replace(/[\s·ㆍ•‧∙]+/g, '');
+      const rawNorm = normFn(query);
       const normQ = rawNorm.replace(/호$/, '');
       const leadingNumMatch = rawNorm.match(/^([b]?\d{2,4})호(?:\s*\/\s*\d+호)?\s*\(/i);
       const leadingNum = leadingNumMatch ? leadingNumMatch[1] : null;
@@ -1260,9 +1263,17 @@
             (leadingNum && this.matchesRoomNumberToken(s.roomNumber, leadingNum))
         ) ||
         allSectors.find((s) => {
-          const n1 = String(s.name || '').toLowerCase().replace(/\s+/g, '');
-          const n2 = String(s.shortLabel || '').toLowerCase().replace(/\s+/g, '');
-          return (n1 && n1 === rawNorm) || (n2 && n2 === rawNorm);
+          const n1 = normFn(s.name);
+          const n2 = normFn(s.shortLabel);
+          const n3 = normFn(s.subName);
+          const aliases = Array.isArray(s.aliases) ? s.aliases.map(normFn) : [];
+          return (
+            (n1 && n1 === rawNorm) ||
+            (n2 && n2 === rawNorm) ||
+            (n3 && n3 === rawNorm) ||
+            aliases.includes(rawNorm) ||
+            aliases.includes(normQ)
+          );
         }) ||
         null;
 
@@ -1270,10 +1281,13 @@
         const flSecs = global.SuwonBuildingMap.listSectors(data, desiredFloor, { excludeVoids: true });
         found =
           flSecs.find((s) => {
-            const nm1 = String(s.name || '').toLowerCase().replace(/\s+/g, '');
-            const nm2 = String(s.shortLabel || '').toLowerCase().replace(/\s+/g, '');
-            const matchField = (txt) => txt && txt.includes(normQ) && !txt.includes('공간' + normQ);
-            return matchField(nm1) || matchField(nm2);
+            const fields = [
+              normFn(s.name),
+              normFn(s.shortLabel),
+              normFn(s.subName),
+              ...(Array.isArray(s.aliases) ? s.aliases.map(normFn) : []),
+            ];
+            return fields.some((txt) => txt && txt.includes(normQ) && !txt.includes('공간' + normQ));
           }) || null;
       } else if (!found) {
         found = global.SuwonBuildingMap.findSector(data, query);
@@ -1773,11 +1787,16 @@
             const secPrefix = isStartMode ? '출발지 선택 · ' : isEndMode ? '도착지 선택 · ' : '';
             items.push({ section: `${secPrefix}현재 건물 (${this.getShortBuildingName(this.curData.name)} ${this.curFloor})` });
             floorSecs.forEach((sec) => {
+              const secLbl = this.formatSectorLabel(sec);
+              const subTxt = sec.subName
+                ? sec.subName
+                : (sec.name && !secLbl.includes(sec.name) ? sec.name : (SECTOR_TYPE_LABELS[sec.type] || '공간'));
               items.push({
                 kind: 'current_sector',
                 badge: sec.floor,
-                title: this.formatSectorLabel(sec),
-                sub: sec.name && sec.name !== this.formatSectorLabel(sec) ? sec.name : (SECTOR_TYPE_LABELS[sec.type] || '공간'),
+                title: secLbl,
+                sub: subTxt,
+                isSubName: Boolean(sec.subName),
                 actionTag: isStartMode ? '출발 선택' : isEndMode ? '도착 선택' : (hasOrigin ? '도착 선택' : '위치 보기'),
                 sector: sec,
                 targetMode: mode,
@@ -1795,9 +1814,9 @@
             kind: 'other_building',
             badge: `${meta.floorOrder.length}개층`,
             isOther: true,
-            title: meta.name,
+            title: this.getShortBuildingName(meta.name),
             sub: isStartMode
-              ? '해당 건물 1층 출입구에서 출발'
+              ? '해당 건물 주출입구에서 출발'
               : (isEndMode || hasOrigin ? '실내외 연속 경로 연결' : '도식화 실내지도 열기'),
             actionTag: isStartMode ? '출발 선택' : (isEndMode || hasOrigin ? '길안내' : '도면 이동'),
             buildingId: meta.id,
@@ -1809,10 +1828,86 @@
         return;
       }
 
-      const normQ = q.toLowerCase().replace(/\s+/g, '');
+      // 공통 캠퍼스 연관 검색 엔진(SuwonCampusSearch)으로 전 23개동 1글자 앞글자 연관 검색 및 3단계 정렬 실행
+      if (global.SuwonCampusSearch) {
+        const res = global.SuwonCampusSearch.search(q, {
+          includeOutdoorOnly: false,
+          currentBuildingId: curBldgId,
+          maxResults: 36,
+        });
+
+        let lastTierLabel = null;
+        res.items.forEach((entry) => {
+          const tierLabel =
+            entry.kind === 'building'
+              ? '건물'
+              : entry.tier === 2
+              ? '연관 건물 내부 호실'
+              : '연관 호실 · 장소';
+          if (tierLabel !== lastTierLabel) {
+            items.push({ section: tierLabel });
+            lastTierLabel = tierLabel;
+          }
+
+          if (entry.kind === 'building') {
+            const b = entry.building;
+            const isCur = b.id === curBldgId;
+            items.push({
+              kind: 'other_building',
+              badge: isCur ? '현재 건물' : `${(b.floorOrder || []).length}개층`,
+              isOther: !isCur,
+              title: b.shortName,
+              sub: isStartMode
+                ? `${b.shortName} 주출입구를 출발지로 지정`
+                : (!isCur && (isEndMode || hasOrigin)
+                    ? '현재 실내 출발지 ➔ 출구 ➔ 야외 ➔ 목표 건물'
+                    : (b.name !== b.shortName ? b.name : (b.floorOrder || []).join(' · '))),
+              actionTag: isStartMode ? '출발 선택' : (!isCur && (isEndMode || hasOrigin) ? '실내외 길안내' : '도면 열기'),
+              buildingId: b.id,
+              buildingName: b.name,
+              targetMode: mode,
+            });
+            return;
+          }
+
+          const r = entry.room;
+          const isSameBldg = r.buildingId === curBldgId;
+          const liveSec =
+            isSameBldg && this.curData
+              ? (global.SuwonBuildingMap.findSector(this.curData, r.sectorId) ||
+                  this.findSectorInBuilding(this.curData, r.displayLabel, r.floor))
+              : null;
+
+          items.push({
+            kind: isSameBldg && liveSec ? 'current_sector' : 'other_room',
+            badge: r.floor,
+            isOther: !isSameBldg,
+            title: r.title,
+            sub: r.subName || `${r.floorKo} · ${r.typeLabel}`,
+            isSubName: Boolean(r.subName),
+            actionTag: isStartMode
+              ? '출발 선택'
+              : isEndMode
+              ? (isSameBldg ? '도착 선택' : '실내외 길안내')
+              : (!isSameBldg && hasOrigin ? '실내외 길안내' : (isSameBldg && hasOrigin ? '도착 안내' : '바로 이동')),
+            sector: liveSec,
+            sectorId: r.sectorId,
+            buildingId: r.buildingId,
+            buildingName: r.buildingName,
+            roomQuery: r.displayLabel,
+            floorId: r.floor,
+            targetMode: mode,
+          });
+        });
+
+        this.renderSearchDropdown(items);
+        return;
+      }
+
+      const normQ = q.toLowerCase().replace(/[\s·ㆍ•‧∙]+/g, '');
       const digitsOnly = normQ.replace(/호$/, '');
 
-      // 1) 현재 건물 내부 호실/공간 매칭
+      // 폴백: 현재 건물 내부 호실 매칭
       if (this.curData) {
         const curAll = global.SuwonBuildingMap.listSectors(this.curData, null, { excludeVoids: true })
           .filter((s) => s.type !== 'stairs' && s.type !== 'elevator');
@@ -1822,11 +1917,12 @@
             s.roomNumber || '',
             s.name || '',
             s.shortLabel || '',
+            s.subName || '',
+            ...(Array.isArray(s.aliases) ? s.aliases : []),
             SECTOR_TYPE_LABELS[s.type] || '',
-          ].map((v) => String(v).toLowerCase().replace(/\s+/g, ''));
+          ].map((v) => String(v).toLowerCase().replace(/[\s·ㆍ•‧∙]+/g, ''));
           return fields.some((f) => f && (f.includes(normQ) || (digitsOnly && f.includes(digitsOnly))));
         });
-        // 정확한 호수 일치 우선 정렬
         curMatches.sort((a, b) => {
           const aExact = this.matchesRoomNumberToken(a.roomNumber, digitsOnly) ? 0 : 1;
           const bExact = this.matchesRoomNumberToken(b.roomNumber, digitsOnly) ? 0 : 1;
@@ -1834,126 +1930,20 @@
         });
         if (curMatches.length) {
           items.push({ section: `현재 건물 · ${this.curData.name}` });
-          curMatches.slice(0, 8).forEach((sec) => {
+          curMatches.slice(0, 12).forEach((sec) => {
+            const secLbl = this.formatSectorLabel(sec);
             items.push({
               kind: 'current_sector',
               badge: sec.floor,
-              title: this.formatSectorLabel(sec),
-              sub: sec.name && sec.name !== this.formatSectorLabel(sec) ? sec.name : (SECTOR_TYPE_LABELS[sec.type] || '실내 공간'),
+              title: `${this.getShortBuildingName(this.curData.name)} ${secLbl}`,
+              sub: sec.subName || (SECTOR_TYPE_LABELS[sec.type] || '실내 공간'),
+              isSubName: Boolean(sec.subName),
               actionTag: isStartMode ? '출발 선택' : isEndMode ? '도착 선택' : (hasOrigin ? '도착 안내' : '선택'),
               sector: sec,
               targetMode: mode,
             });
           });
         }
-      }
-
-      // 2) "타 건물 + 호실" 조합 파싱 및 실제 타 건물 도면 데이터 검색!
-      const parsed = this.parseCampusBuildingAndRoom(q);
-      if (parsed.buildingId && parsed.roomToken) {
-        const targetMeta = this.catalog.buildings.find((b) => b.id === parsed.buildingId);
-        if (targetMeta) {
-          const targetData = await this.loadBuildingDataById(targetMeta.id);
-          if (seq !== this._searchSeq) return;
-
-          const roomTokenNorm = parsed.roomToken.toLowerCase().replace(/호$/, '');
-          const floorHintMatch = roomTokenNorm.match(/^([1-9])\d{2}$/);
-          const basementHintMatch = roomTokenNorm.match(/^b([1-3])\d{2}$/i);
-          const floorHint = floorHintMatch
-            ? `${floorHintMatch[1]}F`
-            : (basementHintMatch ? `B${basementHintMatch[1]}F` : null);
-
-          let roomMatches = [];
-          if (targetData) {
-            const targetSectors = global.SuwonBuildingMap.listSectors(targetData, null, { excludeVoids: true })
-              .filter((s) => s.type !== 'stairs' && s.type !== 'elevator');
-            const isNumericToken = /^\d{2,4}$/.test(roomTokenNorm);
-            roomMatches = targetSectors.filter((s) => {
-              const rn = String(s.roomNumber || '').toLowerCase().replace(/\s+/g, '').replace(/호$/, '');
-              const nm1 = String(s.name || '').toLowerCase().replace(/\s+/g, '');
-              const nm2 = String(s.shortLabel || '').toLowerCase().replace(/\s+/g, '');
-              if (this.matchesRoomNumberToken(s.roomNumber, roomTokenNorm)) return true;
-              if (rn && !isNumericToken && rn.includes(roomTokenNorm)) return true;
-              const matchName = (txt) =>
-                txt &&
-                txt.includes(roomTokenNorm) &&
-                !txt.includes('공간' + roomTokenNorm) &&
-                (!isNumericToken || new RegExp(`(^|\\D)${roomTokenNorm}(\\D|$)`).test(txt));
-              return matchName(nm1) || matchName(nm2);
-            });
-          }
-
-          items.push({ section: `${targetMeta.name} 호실 검색` });
-          if (roomMatches.length) {
-            roomMatches.slice(0, 6).forEach((sec) => {
-              const isSameBldg = targetMeta.id === curBldgId;
-              items.push({
-                kind: isSameBldg ? 'current_sector' : 'other_room',
-                badge: sec.floor,
-                isOther: !isSameBldg,
-                title: `${this.getShortBuildingName(targetMeta.name)} ${this.formatSectorLabel(sec)}`,
-                sub: sec.name || `${sec.floor} 실내 공간`,
-                actionTag: isStartMode
-                  ? '출발 선택'
-                  : (isEndMode ? (isSameBldg ? '도착 선택' : '실내외 길안내') : (!isSameBldg && hasOrigin ? '실내외 길안내' : '바로 이동')),
-                sector: isSameBldg ? sec : null,
-                sectorId: sec.id,
-                buildingId: targetMeta.id,
-                buildingName: targetMeta.name,
-                roomQuery: this.formatSectorLabel(sec),
-                floorId: sec.floor,
-                targetMode: mode,
-              });
-            });
-          } else {
-            const labelRoom = /^\d{3,4}$/.test(roomTokenNorm) ? `${roomTokenNorm}호` : parsed.roomToken;
-            items.push({
-              kind: targetMeta.id === curBldgId ? 'other_building' : 'other_room',
-              badge: floorHint || '호실',
-              isOther: targetMeta.id !== curBldgId,
-              title: `${this.getShortBuildingName(targetMeta.name)} ${labelRoom}`,
-              sub: isStartMode
-                ? `${targetMeta.name} ${floorHint || ''} 출발지로 지정`
-                : ((isEndMode || hasOrigin) && targetMeta.id !== curBldgId ? '출구 ➔ 야외 보행로 ➔ 목표 건물 연결' : `${targetMeta.name} ${floorHint || ''} 도식화 도면 열기`),
-              actionTag: isStartMode ? '출발 선택' : ((isEndMode || hasOrigin) && targetMeta.id !== curBldgId ? '실내외 길안내' : '바로 이동'),
-              buildingId: targetMeta.id,
-              buildingName: targetMeta.name,
-              roomQuery: labelRoom,
-              floorId: floorHint,
-              targetMode: mode,
-            });
-          }
-        }
-      }
-
-      // 3) 캠퍼스 전체 23개 건물 이름·별칭 매칭
-      const bldgMatches = this.catalog.buildings.filter((b) => {
-        const aliases = PANEL_BUILDING_ALIASES[b.id] || [];
-        const bNorm = b.name.toLowerCase().replace(/\s+/g, '');
-        return (
-          bNorm.includes(normQ) ||
-          aliases.some((a) => a.includes(normQ) || normQ.includes(a))
-        );
-      });
-
-      if (bldgMatches.length) {
-        items.push({ section: '수원대학교 전체 건물' });
-        bldgMatches.slice(0, 8).forEach((meta) => {
-          const isCur = meta.id === curBldgId;
-          items.push({
-            kind: 'other_building',
-            badge: isCur ? '현재 건물' : `${meta.floorOrder.length}개층`,
-            isOther: !isCur,
-            title: meta.name,
-            sub: isStartMode
-              ? `${meta.name} 출입구를 출발지로 지정`
-              : (!isCur && (isEndMode || hasOrigin) ? '현재 실내 출발지 ➔ 출구 ➔ 야외 ➔ 목표 건물' : `${meta.floorOrder.join(' · ')}`),
-            actionTag: isStartMode ? '출발 선택' : (!isCur && (isEndMode || hasOrigin) ? '실내외 길안내' : '도면 열기'),
-            buildingId: meta.id,
-            buildingName: meta.name,
-            targetMode: mode,
-          });
-        });
       }
 
       this.renderSearchDropdown(items);
@@ -1985,7 +1975,7 @@
             <span class="pm-sd-badge ${item.isOther ? 'other-bldg' : ''}">${this.escapeHtml(item.badge || '')}</span>
             <span class="pm-sd-texts">
               <span class="pm-sd-title">${this.escapeHtml(item.title)}</span>
-              <span class="pm-sd-sub">${this.escapeHtml(item.sub || '')}</span>
+              <span class="pm-sd-sub ${item.isSubName ? 'is-subname' : ''}">${this.escapeHtml(item.sub || '')}</span>
             </span>
           </span>
           <span class="pm-sd-action-tag">${this.escapeHtml(item.actionTag || '')}</span>
@@ -2372,13 +2362,18 @@
       const label = this.formatSectorLabel(sec);
       const rawName = String(sec.name || '').trim();
       const displayText =
-        rawName && rawName.includes(label)
+        !rawName || label === rawName || label.includes(rawName)
+          ? label
+          : rawName.includes(label)
           ? rawName
-          : rawName && rawName !== label
-          ? `${label} ${rawName}`
-          : label;
+          : `${label} ${rawName}`;
       if (this.dom.popoverTitle) {
         this.dom.popoverTitle.textContent = `[${sec.floor}] ${displayText}`;
+      }
+      if (this.dom.popoverSub) {
+        const subName = String(sec.subName || '').trim();
+        this.dom.popoverSub.textContent = subName;
+        this.dom.popoverSub.classList.toggle('hidden', !subName);
       }
 
       // SVG 섹터 중심을 canvasWrap 기준 픽셀 좌표로 변환해 말풍선을 해당 호실 바로 위에 배치
@@ -2658,6 +2653,10 @@
         this.dom.routeControlBar.style.transform = '';
         this.isRouteSheetCollapsed = false;
         this._lastRouteKey = null;
+        if (this.dom.routeSubNameText) {
+          this.dom.routeSubNameText.textContent = '';
+          this.dom.routeSubNameText.classList.add('hidden');
+        }
         if (this.dom.floorTransitionBar) this.dom.floorTransitionBar.classList.add('hidden');
         return;
       }
@@ -2672,6 +2671,7 @@
       this.dom.routeControlBar.classList.remove('hidden');
 
       let summaryTitle = '';
+      let subNameLine = '';
       let metricText = '';
       let isSameFloor = true;
       let stairsMin = 1;
@@ -2704,6 +2704,10 @@
         const sLbl = this.formatFloorAndSector(r.start.floor, this.formatSectorLabel(r.start));
         const eLbl = this.formatFloorAndSector(r.end.floor, this.formatSectorLabel(r.end));
         summaryTitle = `${sLbl} → ${eLbl}`;
+        const subParts = [];
+        if (r.start && r.start.subName) subParts.push(`출발: ${r.start.subName}`);
+        if (r.end && r.end.subName) subParts.push(`도착: ${r.end.subName}`);
+        subNameLine = subParts.join(' · ');
         isSameFloor = r.start.floor === r.end.floor;
         hasStairs = Boolean(this.dualPanelRoutes.stairs && this.dualPanelRoutes.stairs.ok);
         hasElevator = Boolean(this.dualPanelRoutes.elevator && this.dualPanelRoutes.elevator.ok);
@@ -2724,6 +2728,10 @@
       }
 
       if (this.dom.routeSummaryText) this.dom.routeSummaryText.textContent = summaryTitle;
+      if (this.dom.routeSubNameText) {
+        this.dom.routeSubNameText.textContent = subNameLine;
+        this.dom.routeSubNameText.classList.toggle('hidden', !subNameLine);
+      }
       if (this.dom.routeMetricText) this.dom.routeMetricText.textContent = metricText;
 
       const bldgHasAnyElv = Boolean(

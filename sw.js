@@ -3,7 +3,7 @@
  * Version: v1.0.0
  */
 
-const CACHE_NAME = 'usw-nav-v2.8.0';
+const CACHE_NAME = 'usw-nav-v2.9.0';
 
 // 오프라인 및 빠른 로딩을 위한 핵심 앱 쉘 에셋
 const PRECACHE_ASSETS = [
@@ -21,6 +21,8 @@ const PRECACHE_ASSETS = [
   './js/panelMapIndoor.js',
   './suwon-univ-navigation-penelmap/suwon_building_maps_revised2/suwonBuildingMap.js',
   './suwon-univ-navigation-penelmap/suwon_building_maps_revised2/catalog.json',
+  './suwon-univ-navigation-penelmap/suwon_building_maps_revised2/searchIndex.js',
+  './js/campusSearch.js',
   './js/simulation.js',
   './js/tts.js',
   './js/gpsTracker.js',

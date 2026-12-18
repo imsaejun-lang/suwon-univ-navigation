@@ -132,12 +132,12 @@
   }
 
   function normalizeQuery(q) {
-    return String(q || '').toLowerCase().replace(/\s+/g, '').replace(/호$/, '');
+    return String(q || '').toLowerCase().replace(/[\s·ㆍ•‧∙]+/g, '').replace(/호$/, '');
   }
 
   function matchesRoomNumber(roomNumber, nq) {
     if (!roomNumber || !nq) return false;
-    var clean = String(roomNumber).toLowerCase().replace(/\s+/g, '');
+    var clean = String(roomNumber).toLowerCase().replace(/[\s·ㆍ•‧∙]+/g, '');
     if (clean.replace(/호$/, '') === nq) return true;
     var parts = clean.split(/[\/,]/);
     for (var i = 0; i < parts.length; i++) {
@@ -154,16 +154,27 @@
       if (all[i].id === raw) return all[i];
     }
     var nq = normalizeQuery(raw);
+    if (!nq) return null;
     for (var j = 0; j < all.length; j++) {
       if (all[j].roomNumber && matchesRoomNumber(all[j].roomNumber, nq)) return all[j];
     }
     for (var m = 0; m < all.length; m++) {
-      if (normalizeQuery(all[m].name || '') === nq || normalizeQuery(all[m].shortLabel || '') === nq) {
+      if (
+        normalizeQuery(all[m].name || '') === nq ||
+        normalizeQuery(all[m].shortLabel || '') === nq ||
+        normalizeQuery(all[m].subName || '') === nq
+      ) {
         return all[m];
+      }
+      if (Array.isArray(all[m].aliases)) {
+        for (var ai = 0; ai < all[m].aliases.length; ai++) {
+          if (normalizeQuery(all[m].aliases[ai]) === nq) return all[m];
+        }
       }
     }
     for (var k = 0; k < all.length; k++) {
-      var hay = normalizeQuery((all[k].name || '') + ' ' + (all[k].shortLabel || ''));
+      var aliasJoined = Array.isArray(all[k].aliases) ? all[k].aliases.join(' ') : '';
+      var hay = normalizeQuery((all[k].name || '') + ' ' + (all[k].shortLabel || '') + ' ' + (all[k].subName || '') + ' ' + aliasJoined);
       if (hay && hay.indexOf(nq) !== -1) return all[k];
     }
     return null;
@@ -767,6 +778,7 @@
           'data-type': sec.type,
           'data-room-number': sec.roomNumber || '',
           'data-name': sec.name || '',
+          'data-sub-name': sec.subName || '',
           'data-center': sec.center[0] + ',' + sec.center[1],
           'data-corridor-node': sec.corridorNodeId || '',
           'data-door-pos': sec.doorPos ? sec.doorPos[0] + ',' + sec.doorPos[1] : '',

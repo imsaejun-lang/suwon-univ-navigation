@@ -2110,7 +2110,7 @@ button {
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
   border: 1px solid var(--border-light);
   overflow: hidden;
-  max-height: 380px;
+  max-height: 58vh;
   display: flex;
   flex-direction: column;
 }
@@ -11697,6 +11697,58 @@ button {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.pm-pop-sub {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.35;
+  margin-top: -2px;
+  word-break: keep-all;
+}
+
+.pm-pop-sub.hidden {
+  display: none;
+}
+
+.pm-rcb-subname {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.35;
+  padding: 0 2px;
+  margin-top: -4px;
+  word-break: keep-all;
+}
+
+.pm-rcb-subname.hidden {
+  display: none;
+}
+
+.pm-sd-sub.is-subname {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.ac-subname {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  line-height: 1.3;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-end-subname {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: 2px;
 }
 
 .pm-pop-close {
