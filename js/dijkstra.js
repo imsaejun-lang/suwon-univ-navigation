@@ -268,6 +268,18 @@ class CampusRouter {
     approachNodeId = null,
     approachCoord = null
   ) {
+    if (destNodeId === 'future_innovation') {
+      return {
+        id: '2F_ent_d2',
+        name: '2층 주출입구',
+        floor: '2F',
+        lat: 37.211202,
+        lng: 126.979541,
+        roadNodeId: 'j_wp_246',
+        description: '서측 진입로와 바로 연결되는 미래혁신관 2층 주출입구(단일 진입 고정)',
+      };
+    }
+
     if (destNodeId !== 'it_college') {
       return null;
     }
@@ -904,7 +916,7 @@ class CampusRouter {
       pathNodes.length >= 2 ? pathNodes[pathNodes.length - 2] : pathNodes[0];
 
     let dynamicEntrance = null;
-    if (endNodeId === 'it_college') {
+    if (endNodeId === 'it_college' || endNodeId === 'future_innovation') {
       dynamicEntrance = CampusRouter.resolveDestinationEntrance(
         customStartCoord || this.nodes[startNodeId],
         startNodeId,
@@ -952,7 +964,7 @@ class CampusRouter {
           }
         }
       } else if (idx === pathNodes.length - 1) {
-        if (endNodeId === 'it_college' && dynamicEntrance) {
+        if ((endNodeId === 'it_college' || endNodeId === 'future_innovation') && dynamicEntrance) {
           rawCoordinates.push([dynamicEntrance.lat, dynamicEntrance.lng]);
         } else if (destCoordMeta && destCoordMeta.lat && destCoordMeta.lng) {
           rawCoordinates.push([destCoordMeta.lat, destCoordMeta.lng]);
@@ -1222,8 +1234,8 @@ class CampusRouter {
 
     if (entranceMeta && entranceMeta.destinationEntranceName) {
       arriveTitle = `${destinationNode.name} ${entranceMeta.destinationEntranceName} (${entranceMeta.destinationEntranceFloor}) 도착`;
-      arriveInstruction = `목적지 IT대학 ${entranceMeta.destinationEntranceName}(${entranceMeta.destinationEntranceFloor} 진입)에 도착했습니다. 건물 내부 안내로 전환할 수 있습니다.`;
-      arriveVoice = `목적지 IT대학 ${entranceMeta.destinationEntranceName}에 도착했습니다. 건물 내부 안내로 전환할 수 있습니다.`;
+      arriveInstruction = `목적지 ${destinationNode.name} ${entranceMeta.destinationEntranceName}(${entranceMeta.destinationEntranceFloor} 진입)에 도착했습니다. 건물 내부 안내로 전환할 수 있습니다.`;
+      arriveVoice = `목적지 ${destinationNode.name} ${entranceMeta.destinationEntranceName}에 도착했습니다. 건물 내부 안내로 전환할 수 있습니다.`;
     }
 
     checkpoints.push({
@@ -1462,7 +1474,7 @@ class CampusRouter {
     let destinationEntranceName = (destCoordMeta && destCoordMeta.entranceName) || null;
     let destinationEntranceFloor = (destCoordMeta && destCoordMeta.entranceFloor) || null;
 
-    if (endNodeId === 'it_college' && !destinationEntranceId) {
+    if ((endNodeId === 'it_college' || endNodeId === 'future_innovation') && !destinationEntranceId) {
       const penult =
         rawCoordinates.length >= 2
           ? { lat: rawCoordinates[rawCoordinates.length - 2][0], lng: rawCoordinates[rawCoordinates.length - 2][1] }
@@ -1637,8 +1649,8 @@ class CampusRouter {
 
     if (entranceMeta && entranceMeta.destinationEntranceName) {
       arriveTitle = `${destNode.name} ${entranceMeta.destinationEntranceName} (${entranceMeta.destinationEntranceFloor}) 도착`;
-      arriveInstruction = `목적지 IT대학 ${entranceMeta.destinationEntranceName}(${entranceMeta.destinationEntranceFloor} 진입)에 도착했습니다. 건물 내부 안내로 전환할 수 있습니다.`;
-      arriveVoice = `목적지 IT대학 ${entranceMeta.destinationEntranceName}에 도착했습니다. 건물 내부 안내로 전환할 수 있습니다.`;
+      arriveInstruction = `목적지 ${destNode.name} ${entranceMeta.destinationEntranceName}(${entranceMeta.destinationEntranceFloor} 진입)에 도착했습니다. 건물 내부 안내로 전환할 수 있습니다.`;
+      arriveVoice = `목적지 ${destNode.name} ${entranceMeta.destinationEntranceName}에 도착했습니다. 건물 내부 안내로 전환할 수 있습니다.`;
     }
 
     checkpoints.push({
@@ -1717,7 +1729,7 @@ class CampusRouter {
     let destLat = destNode.entranceLat || destNode.lat;
     let destLng = destNode.entranceLng || destNode.lng;
 
-    if (endNodeId === 'it_college') {
+    if (endNodeId === 'it_college' || endNodeId === 'future_innovation') {
       const approachNodeId =
         graphRoute && graphRoute.pathNodeIds && graphRoute.pathNodeIds.length >= 2
           ? graphRoute.pathNodeIds[graphRoute.pathNodeIds.length - 2]

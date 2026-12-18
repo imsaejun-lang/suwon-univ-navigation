@@ -135,6 +135,17 @@
     return String(q || '').toLowerCase().replace(/\s+/g, '').replace(/호$/, '');
   }
 
+  function matchesRoomNumber(roomNumber, nq) {
+    if (!roomNumber || !nq) return false;
+    var clean = String(roomNumber).toLowerCase().replace(/\s+/g, '');
+    if (clean.replace(/호$/, '') === nq) return true;
+    var parts = clean.split(/[\/,]/);
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].replace(/호$/, '').trim() === nq) return true;
+    }
+    return false;
+  }
+
   function findSector(buildingData, queryOrId) {
     var all = listSectors(buildingData, null, { excludeVoids: false });
     var raw = String(queryOrId || '').trim();
@@ -144,7 +155,12 @@
     }
     var nq = normalizeQuery(raw);
     for (var j = 0; j < all.length; j++) {
-      if (all[j].roomNumber && normalizeQuery(all[j].roomNumber) === nq) return all[j];
+      if (all[j].roomNumber && matchesRoomNumber(all[j].roomNumber, nq)) return all[j];
+    }
+    for (var m = 0; m < all.length; m++) {
+      if (normalizeQuery(all[m].name || '') === nq || normalizeQuery(all[m].shortLabel || '') === nq) {
+        return all[m];
+      }
     }
     for (var k = 0; k < all.length; k++) {
       var hay = normalizeQuery((all[k].name || '') + ' ' + (all[k].shortLabel || ''));
@@ -421,22 +437,152 @@
     targetGroup.appendChild(g);
   }
 
+  function estimateTextEm(str) {
+    var em = 0;
+    for (var ci = 0; ci < str.length; ci++) {
+      var ch = str.charAt(ci);
+      var code = str.charCodeAt(ci);
+      if (code >= 0x1100) em += 0.98;
+      else if (ch === ' ') em += 0.32;
+      else if ('()-.,/:'.indexOf(ch) !== -1) em += 0.42;
+      else em += 0.60;
+    }
+    return Math.max(0.5, em);
+  }
+
+  function trimLineToEm(str, maxEm) {
+    if (estimateTextEm(str) <= maxEm) return str;
+    var out = '';
+    var used = 0;
+    var limit = Math.max(0.8, maxEm - 0.85);
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charAt(i);
+      var w = estimateTextEm(c);
+      if (used + w > limit) break;
+      out += c;
+      used += w;
+    }
+    return (out.trim() || str.slice(0, 1)) + '…';
+  }
+
+  function buildCandidateLineLayouts(txt) {
+    var clean = String(txt || '').trim();
+    var layouts = [{ lines: [clean], semantic: true }];
+    var pIdx = clean.indexOf('(');
+    if (pIdx > 0 && clean.charAt(clean.length - 1) === ')') {
+      var head = clean.slice(0, pIdx).trim();
+      var paren = clean.slice(pIdx).trim();
+      if (head && paren) {
+        layouts.push({ lines: [head, paren], semantic: true });
+        var spInParen = paren.indexOf(' ');
+        if (spInParen > 1 && spInParen < paren.length - 2) {
+          layouts.push({ lines: [head, paren.slice(0, spInParen).trim(), paren.slice(spInParen + 1).trim()], semantic: true });
+        }
+        var spInHead = head.indexOf(' ');
+        if (spInHead > 1 && spInHead < head.length - 1) {
+          layouts.push({ lines: [head.slice(0, spInHead).trim(), head.slice(spInHead + 1).trim(), paren], semantic: true });
+        }
+      }
+    }
+    var spIdx = clean.indexOf(' ');
+    if (spIdx > 0 && spIdx < clean.length - 1) {
+      var words = clean.split(/\s+/);
+      if (words.length === 2) {
+        layouts.push({ lines: [words[0], words[1]], semantic: true });
+      } else if (words.length >= 3) {
+        var bestSplit = 1, bestDiff = Infinity;
+        for (var wi = 1; wi < words.length; wi++) {
+          var left = words.slice(0, wi).join(' ');
+          var right = words.slice(wi).join(' ');
+          var diff = Math.abs(estimateTextEm(left) - estimateTextEm(right));
+          if (diff < bestDiff) { bestDiff = diff; bestSplit = wi; }
+        }
+        layouts.push({ lines: [words.slice(0, bestSplit).join(' '), words.slice(bestSplit).join(' ')], semantic: true });
+        if (words.length === 3) layouts.push({ lines: [words[0], words[1], words[2]], semantic: true });
+      }
+    }
+    if (clean.length >= 4) {
+      var mid = Math.ceil(clean.length / 2);
+      layouts.push({ lines: [clean.slice(0, mid).trim(), clean.slice(mid).trim()], semantic: false });
+    }
+    return layouts;
+  }
+
+  function layoutFittedLines(txt, boxW, boxH, maxFs, minFs) {
+    var availW = Math.max(8, boxW - 5);
+    var availH = Math.max(8, boxH - 4);
+    var layouts = buildCandidateLineLayouts(txt);
+    var best = null;
+    for (var i = 0; i < layouts.length; i++) {
+      var item = layouts[i];
+      var lines = item.lines;
+      if (lines.length === 2 && availH < 18) continue;
+      if (lines.length === 3 && availH < 28) continue;
+      var maxEm = 0;
+      for (var li = 0; li < lines.length; li++) {
+        var em = estimateTextEm(lines[li]);
+        if (em > maxEm) maxEm = em;
+      }
+      var fsByW = availW / maxEm;
+      var fsByH = availH / (lines.length * 1.18);
+      var fs = Math.min(maxFs, fsByW, fsByH);
+      // 괄호/공백 기준 의미 단위 줄바꿈을 강제 글자 분할보다 우선
+      var semanticBonus = item.semantic && fs >= minFs ? 4.0 : 0;
+      var score = fs + semanticBonus - (lines.length - 1) * 0.45;
+      if (!best || score > best.score) {
+        best = { lines: lines, fs: fs, score: score };
+      }
+    }
+    if (!best) best = { lines: [txt], fs: minFs };
+    var finalFs = Math.max(minFs, Math.min(maxFs, best.fs));
+    var maxLineEm = availW / finalFs;
+    var fitted = [];
+    for (var fi = 0; fi < best.lines.length; fi++) {
+      fitted.push(trimLineToEm(best.lines[fi], maxLineEm));
+    }
+    return { lines: fitted, fs: finalFs, rawFs: best.fs };
+  }
+
+  function appendMultilineSvgText(targetGroup, cx, cy, lines, fs, attrs) {
+    var lh = fs * 1.18;
+    var startY = cy - ((lines.length - 1) * lh) / 2 + fs * 0.35;
+    for (var i = 0; i < lines.length; i++) {
+      var a = {
+        x: cx,
+        y: (startY + i * lh).toFixed(1),
+        'text-anchor': 'middle',
+        'font-size': fs.toFixed(1),
+        'font-weight': attrs.fontWeight || 700,
+        fill: attrs.fill,
+        'font-family': 'Pretendard, Noto Sans KR, sans-serif',
+      };
+      if (attrs.stroke) {
+        a.stroke = attrs.stroke;
+        a['stroke-width'] = attrs.strokeWidth;
+        a['paint-order'] = 'stroke';
+      }
+      targetGroup.appendChild(svgEl('text', a, lines[i]));
+    }
+  }
+
   function appendSelectedLabel(labelLayer, sec) {
     var txt = sec.shortLabel || sec.roomNumber || sec.name || sec.id;
     var b = polyBounds(sec.polygon);
     var cx = sec.center[0], cy = sec.center[1];
-    var fs = Math.max(10, Math.min(14, b.w * 0.23));
     var g = svgEl('g', { class: 'selected-sector-label', 'data-for-sector': sec.id, 'pointer-events': 'none' });
-    var pillW = Math.max(txt.length * (fs * 0.78) + 12, 34);
-    if (b.w >= pillW + 4 && b.h >= 22) {
-      g.appendChild(svgEl('text', {
-        x: cx, y: cy + fs * 0.35, 'text-anchor': 'middle', 'font-size': fs.toFixed(1), 'font-weight': 800,
-        fill: '#0f172a', stroke: '#ffffff', 'stroke-width': 3.2, 'paint-order': 'stroke',
-        'font-family': 'Pretendard, Noto Sans KR, sans-serif',
-      }, txt));
+    var fit = layoutFittedLines(txt, b.w, b.h, 13.0, 6.2);
+    if (b.w >= 26 && b.h >= 20 && fit.rawFs >= 6.2) {
+      appendMultilineSvgText(g, cx, cy, fit.lines, fit.fs, {
+        fontWeight: 800,
+        fill: '#0f172a',
+        stroke: '#ffffff',
+        strokeWidth: 3.0,
+      });
     } else {
+      var pillFs = 9.5;
+      var pillW = Math.max(estimateTextEm(txt) * pillFs + 14, 38);
       g.appendChild(svgEl('rect', { x: cx - pillW / 2, y: cy - 9, width: pillW, height: 18, rx: 9, fill: '#1d4ed8', stroke: '#ffffff', 'stroke-width': 1.5 }));
-      g.appendChild(svgEl('text', { x: cx, y: cy + 3.5, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: '#ffffff', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, txt));
+      g.appendChild(svgEl('text', { x: cx, y: cy + 3.4, 'text-anchor': 'middle', 'font-size': pillFs, 'font-weight': 700, fill: '#ffffff', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, txt));
     }
     labelLayer.appendChild(g);
   }
@@ -639,20 +785,13 @@
         var b = polyBounds(sec.polygon);
         function appendFittedText(txt, fillCol, strokeCol, strokeW) {
           if (!txt || b.w < 18 || b.h < 13) return;
-          var fsT = Math.max(7.0, Math.min(11.0, (b.w * 0.86) / Math.max(2, txt.length * 0.85), b.h * 0.34));
-          var maxCh = Math.max(2, Math.floor((b.w - 4) / (fsT * 0.92)));
-          if (txt.length > maxCh && b.h >= 26) {
-            var mid = Math.min(maxCh, Math.ceil(txt.length / 2));
-            var l1 = txt.slice(0, mid).trim();
-            var l2 = txt.slice(mid).trim();
-            if (l2.length > maxCh) l2 = l2.slice(0, Math.max(1, maxCh - 1)) + '…';
-            var lh = fsT * 1.15;
-            gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] - lh * 0.18, 'text-anchor': 'middle', 'font-size': fsT.toFixed(1), 'font-weight': 700, fill: fillCol, stroke: strokeCol, 'stroke-width': strokeW, 'paint-order': 'stroke', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, l1));
-            gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + lh * 0.82, 'text-anchor': 'middle', 'font-size': fsT.toFixed(1), 'font-weight': 700, fill: fillCol, stroke: strokeCol, 'stroke-width': strokeW, 'paint-order': 'stroke', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, l2));
-          } else {
-            var disp = txt.length > maxCh ? (txt.slice(0, Math.max(1, maxCh - 1)) + '…') : txt;
-            gLabels.appendChild(svgEl('text', { x: sec.center[0], y: sec.center[1] + fsT * 0.36, 'text-anchor': 'middle', 'font-size': fsT.toFixed(1), 'font-weight': 700, fill: fillCol, stroke: strokeCol, 'stroke-width': strokeW, 'paint-order': 'stroke', 'font-family': 'Pretendard, Noto Sans KR, sans-serif' }, disp));
-          }
+          var fit = layoutFittedLines(txt, b.w, b.h, 11.0, 5.5);
+          appendMultilineSvgText(gLabels, sec.center[0], sec.center[1], fit.lines, fit.fs, {
+            fontWeight: 700,
+            fill: fillCol,
+            stroke: strokeCol,
+            strokeWidth: strokeW,
+          });
         }
         if (sec.type === 'stairs') {
           drawStairTreads(defs, gTreads, sec, idx);

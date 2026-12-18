@@ -1867,6 +1867,16 @@
           dom.sheetEndName.textContent = `IT대학 입구${roomSuffix}`;
         }
       }
+    } else if (dest.id === 'future_innovation') {
+      resolvedEnt = {
+        id: '2F_ent_d2',
+        name: '2층 주출입구',
+        entryFloor: '2F',
+      };
+      const roomSuffix = state.targetRoomMeta && state.targetRoomMeta.roomNumber ? ` (${state.targetRoomMeta.roomNumber})` : '';
+      if (dom.sheetEndName) {
+        dom.sheetEndName.textContent = `${dest.name} ${resolvedEnt.name}${roomSuffix}`;
+      }
     } else {
       const roomSuffix = state.targetRoomMeta && state.targetRoomMeta.roomNumber ? ` (${state.targetRoomMeta.roomNumber})` : '';
       if (dom.sheetEndName) {
@@ -1967,7 +1977,10 @@
         state.targetRoomMeta && state.targetRoomMeta.roomNumber
           ? ` (${state.targetRoomMeta.roomNumber})`
           : '';
-      dom.indoorBannerSub.textContent = `${dest.name}${roomHint} 층별 도식화 SVG 실내지도와 복도 전용 길찾기로 바로 이어갈 수 있습니다.`;
+      dom.indoorBannerSub.textContent =
+        dest.id === 'future_innovation' && resolvedEnt
+          ? `현재 야외 경로는 [${dest.name} ${resolvedEnt.name}]를 통해 ${resolvedEnt.entryFloor}으로 진입합니다. 도식화 실내지도${roomHint} 안내로 바로 이어갈 수 있습니다.`
+          : `${dest.name}${roomHint} 층별 도식화 SVG 실내지도와 복도 전용 길찾기로 바로 이어갈 수 있습니다.`;
     } else {
       dom.indoorTransitionBanner.classList.add('hidden');
       if (dom.miniOpenIndoorBtn) dom.miniOpenIndoorBtn.classList.add('hidden');
@@ -2597,6 +2610,7 @@
         buildingId: targetId,
         roomQuery,
         floorId,
+        entranceId: options.entranceId || (targetId === 'future_innovation' ? '2F_ent_d2' : null),
         approachLat,
         approachLng,
         autoStartEntranceRoute: shouldAutoStartFromEntrance,
@@ -3593,6 +3607,45 @@
     advanced_tech_inst: ['고운첨단', '첨단과학', '연구원', '고운첨단과학기술연구원'],
   };
 
+  // 미래혁신관 1·2층 호수 통합 검색 인덱스 (야외 상단 통합 검색창에서도 '117호', '117', '멘토실-1' 등 즉시 매칭)
+  const FUTURE_INNOVATION_ROOMS_INDEX = [
+    { floor: '1F', roomNumbers: ['101', '102'], label: '101호/102호(전산실)', keywords: ['전산실', '101', '102', '101호', '102호'] },
+    { floor: '1F', roomNumbers: ['103'], label: '103호(강의실-7)', keywords: ['강의실-7', '강의실7', '103', '103호'] },
+    { floor: '1F', roomNumbers: ['104'], label: '104호(강의실-6)', keywords: ['강의실-6', '강의실6', '104', '104호'] },
+    { floor: '1F', roomNumbers: ['105'], label: '105호(강의실-5)', keywords: ['강의실-5', '강의실5', '105', '105호'] },
+    { floor: '1F', roomNumbers: ['106'], label: '106호(강의실-4)', keywords: ['강의실-4', '강의실4', '106', '106호'] },
+    { floor: '1F', roomNumbers: ['107'], label: '107호(세미나실)', keywords: ['세미나실', '107', '107호'] },
+    { floor: '1F', roomNumbers: ['108'], label: '108호(기자재실)', keywords: ['기자재실', '기자재실-1', '108', '108호'] },
+    { floor: '1F', roomNumbers: ['109'], label: '109호(원형강의실 140석)', keywords: ['원형강의실', '140석', '109', '109호'] },
+    { floor: '1F', roomNumbers: ['110'], label: '110호(원형강의실 144석)', keywords: ['원형강의실', '144석', '110', '110호'] },
+    { floor: '1F', roomNumbers: ['111'], label: '111호(강의실-3)', keywords: ['강의실-3', '강의실3', '111', '111호'] },
+    { floor: '1F', roomNumbers: ['112'], label: '112호(강의실-2)', keywords: ['강의실-2', '강의실2', '112', '112호'] },
+    { floor: '1F', roomNumbers: ['113'], label: '113호(강의실-1)', keywords: ['강의실-1', '강의실1', '113', '113호'] },
+    { floor: '1F', roomNumbers: ['114'], label: '114호(원형강의실 146석)', keywords: ['원형강의실', '146석', '114', '114호'] },
+    { floor: '1F', roomNumbers: ['115'], label: '115호(멘토실-3)', keywords: ['멘토실-3', '멘토실3', '멘토실', '115', '115호'] },
+    { floor: '1F', roomNumbers: ['116'], label: '116호(멘토실-2)', keywords: ['멘토실-2', '멘토실2', '멘토실', '116', '116호'] },
+    { floor: '1F', roomNumbers: ['117'], label: '117호(멘토실-1 준비실)', keywords: ['멘토실-1', '멘토실1', '멘토실', '준비실', '117', '117호'] },
+    { floor: '1F', roomNumbers: ['119'], label: '119호(방재실 공용기기실)', keywords: ['방재실', '공용기기실', '119', '119호'] },
+    { floor: '2F', roomNumbers: ['201'], label: '201호(학장실)', keywords: ['학장실', '201', '201호'] },
+    { floor: '2F', roomNumbers: ['202'], label: '202호(교무과)', keywords: ['교무과', '202', '202호'] },
+    { floor: '2F', roomNumbers: ['203'], label: '203호(회의실)', keywords: ['회의실', '203', '203호'] },
+    { floor: '2F', roomNumbers: ['204'], label: '204호(학과실)', keywords: ['학과실', '204', '204호'] },
+    { floor: '2F', roomNumbers: ['205'], label: '205호(교수회의실)', keywords: ['교수회의실', '205', '205호'] },
+    { floor: '2F', roomNumbers: ['206'], label: '206호(스터디룸-5)', keywords: ['스터디룸-5', '스터디룸5', '스터디룸', '206', '206호'] },
+    { floor: '2F', roomNumbers: ['207'], label: '207호(스터디룸-4)', keywords: ['스터디룸-4', '스터디룸4', '스터디룸', '207', '207호'] },
+    { floor: '2F', roomNumbers: ['208'], label: '208호(스터디룸-3)', keywords: ['스터디룸-3', '스터디룸3', '스터디룸', '208', '208호'] },
+    { floor: '2F', roomNumbers: ['209'], label: '209호(스터디룸-2)', keywords: ['스터디룸-2', '스터디룸2', '스터디룸', '209', '209호'] },
+    { floor: '2F', roomNumbers: ['210'], label: '210호(스터디룸-1)', keywords: ['스터디룸-1', '스터디룸1', '스터디룸', '210', '210호'] },
+    { floor: '2F', roomNumbers: ['211'], label: '211호(스터디룸-10)', keywords: ['스터디룸-10', '스터디룸10', '스터디룸', '211', '211호'] },
+    { floor: '2F', roomNumbers: ['212'], label: '212호(스터디룸-9)', keywords: ['스터디룸-9', '스터디룸9', '스터디룸', '212', '212호'] },
+    { floor: '2F', roomNumbers: ['213'], label: '213호(스터디룸-8)', keywords: ['스터디룸-8', '스터디룸8', '스터디룸', '213', '213호'] },
+    { floor: '2F', roomNumbers: ['214'], label: '214호(스터디룸-7)', keywords: ['스터디룸-7', '스터디룸7', '스터디룸', '214', '214호'] },
+    { floor: '2F', roomNumbers: ['215'], label: '215호(스터디룸-6)', keywords: ['스터디룸-6', '스터디룸6', '스터디룸', '215', '215호'] },
+    { floor: '2F', roomNumbers: ['216'], label: '216호(도서실)', keywords: ['도서실', '216', '216호'] },
+    { floor: '2F', roomNumbers: ['217'], label: '217호(도서실2)', keywords: ['도서실2', '도서실', '217', '217호'] },
+    { floor: '2F', roomNumbers: [], label: '카페테리아 카페주방(CU)', keywords: ['카페테리아', '카페주방', 'cu', '편의점', '카페'] },
+  ];
+
   /**
    * 검색어에서 불필요한 접미사(~대학교, ~대학, ~관, ~동, ~호, ~층, ~실)를 제거하여 핵심 토큰 추출
    */
@@ -3988,14 +4041,54 @@
         }
       } else if (smartParsed.matchedBuildingId && CAMPUS_NODES[smartParsed.matchedBuildingId]) {
         const bld = CAMPUS_NODES[smartParsed.matchedBuildingId];
+        let resolvedRoomLabel = smartParsed.roomNumber;
+        if (smartParsed.matchedBuildingId === 'future_innovation') {
+          const fiHit = FUTURE_INNOVATION_ROOMS_INDEX.find((item) =>
+            item.roomNumbers.includes(String(smartParsed.roomDigits))
+          );
+          if (fiHit) resolvedRoomLabel = fiHit.label;
+        }
         smartOtherBuildingRooms.push({
           building: bld,
-          roomNumber: smartParsed.roomNumber,
+          roomNumber: resolvedRoomLabel,
           floorNum: smartParsed.floorNum,
           floorId: smartParsed.floorId,
           score: 480,
         });
       }
+    }
+
+    // 1-B) 미래혁신관 1·2층 호수/방 이름 통합 검색 인덱스 매칭 ('117호', '117', '멘토실-1', '전산실', 'CU' 등)
+    if (compactQuery && CAMPUS_NODES.future_innovation) {
+      const fiBld = CAMPUS_NODES.future_innovation;
+      const fiQueryToken = compactQuery.replace(/^(미래혁신관|미래혁신|미래관|미래|혁신관)/, '') || compactQuery;
+      const fiDigits = fiQueryToken.replace(/호$/, '');
+      const fiMatches = [];
+      FUTURE_INNOVATION_ROOMS_INDEX.forEach((item) => {
+        const exactNum = item.roomNumbers.includes(fiDigits);
+        const labelNorm = item.label.toLowerCase().replace(/\s+/g, '');
+        const kwHit = item.keywords.some((kw) => {
+          const k = kw.toLowerCase().replace(/\s+/g, '');
+          return k === fiQueryToken || k === fiDigits || (fiQueryToken.length >= 2 && k.includes(fiQueryToken));
+        });
+        const labelHit = fiQueryToken.length >= 2 && labelNorm.includes(fiQueryToken);
+        if (exactNum || kwHit || labelHit) {
+          const dup = smartOtherBuildingRooms.some(
+            (x) => x.building.id === 'future_innovation' && x.roomNumber === item.label
+          );
+          if (!dup) {
+            fiMatches.push({
+              building: fiBld,
+              roomNumber: item.label,
+              floorNum: parseInt(item.floor, 10) || 1,
+              floorId: item.floor,
+              score: exactNum ? 490 : 310,
+            });
+          }
+        }
+      });
+      fiMatches.sort((a, b) => b.score - a.score);
+      smartOtherBuildingRooms.push(...fiMatches.slice(0, 6));
     }
 
     // 2) IT대학 실내 강의실 목록 검색 매칭
@@ -4562,6 +4655,13 @@
         entryFloor: entMeta ? entMeta.entryFloor : '1F',
       };
     }
+    if (destId === 'future_innovation') {
+      return {
+        entranceId: '2F_ent_d2',
+        entranceName: '2층 주출입구',
+        entryFloor: '2F',
+      };
+    }
     return {
       entranceId: null,
       entranceName: '인근 진입 출입구',
@@ -4580,6 +4680,9 @@
     if (dom.outdoorArrivalIndoorSub) {
       if (payload.destId === 'it_college') {
         const roomLabel = payload.roomLabel ? ` ➔ 목적지 [${payload.roomLabel}]` : '';
+        dom.outdoorArrivalIndoorSub.textContent = `진입 출입구 [${payload.entranceName} (${payload.entryFloor})]를 출발점으로 도식화 실내 길안내를 시작합니다.${roomLabel}`;
+      } else if (payload.entranceId && payload.entranceName) {
+        const roomLabel = payload.roomQuery ? ` ➔ 목적지 [${payload.roomQuery}]` : '';
         dom.outdoorArrivalIndoorSub.textContent = `진입 출입구 [${payload.entranceName} (${payload.entryFloor})]를 출발점으로 도식화 실내 길안내를 시작합니다.${roomLabel}`;
       } else {
         const roomLabel = payload.roomQuery ? ` ➔ 목적지 [${payload.roomQuery}]` : '';
@@ -5151,6 +5254,7 @@
             buildingId: payload.destId,
             roomQuery: payload.roomQuery,
             floorId: payload.roomFloor,
+            entranceId: payload.entranceId || (payload.destId === 'future_innovation' ? '2F_ent_d2' : null),
             approachLat: payload.approachLat,
             approachLng: payload.approachLng,
             autoStartEntranceRoute: true,

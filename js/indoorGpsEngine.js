@@ -61,6 +61,20 @@
     maxY: 86.0,
   };
 
+  // 건물별 실제 지리 좌표계 ↔ 도식화 SVG 좌표계 회전 및 기준 외곽선 보정
+  // - future_innovation:
+  //   * 실제 서쪽(West) 주출입구 진입 -> 동쪽(East) 내부 이동 구조
+  //   * 도식화 지도(건축 평면도 방위표 기준)는 주출입구(2F_ent_d2)가 상단(Top), 북쪽이 우측(Right)에 배치되어 시계 방향 90° 회전됨
+  //   * 실제 서(W) ↔ 도면 상단(Top), 동(E) ↔ 하단(Bottom), 남(S) ↔ 좌측(Left), 북(N) ↔ 우측(Right)
+  //   * 1F~8F 전 층이 동일한 CAD 좌표계(1F 전체 외곽선)를 공유하므로 기준 박스를 통일하여 2F 주출입구 및 코어 축 정렬 유지
+  const BUILDING_SVG_ALIGNMENT = {
+    future_innovation: {
+      rotationCwDeg: 90,
+      rotationOverrideDeg: -6.5,
+      referenceSvgBounds: { minX: 52.5, maxX: 1089.5, minY: 79.0, maxY: 948.0 },
+    },
+  };
+
   const _basisCache = {};
 
   // 전 화면(전 건물 도식화 / 원본 도면) 공유 실내 GPS 상태
@@ -171,6 +185,11 @@
       }
     }
 
+    const align = BUILDING_SVG_ALIGNMENT[bid] || null;
+    if (align && Number.isFinite(align.rotationOverrideDeg)) {
+      bestAngle = (align.rotationOverrideDeg * Math.PI) / 180;
+    }
+
     const cosT = Math.cos(bestAngle);
     const sinT = Math.sin(bestAngle);
 
@@ -198,6 +217,7 @@
       centerLng,
       rotationRad: bestAngle,
       rotationDeg: Math.round((bestAngle * 180) / Math.PI * 10) / 10,
+      mapRotationCwDeg: (align && align.rotationCwDeg) || 0,
       cosT,
       sinT,
       minU,
@@ -428,8 +448,18 @@
     const u = m.e * basis.cosT + m.n * basis.sinT;
     const v = -m.e * basis.sinT + m.n * basis.cosT;
 
-    const rawNu = (u - basis.minU) / basis.spanU;
-    const rawNv = (basis.maxV - v) / basis.spanV; // 북쪽(maxV)=0, 남쪽(minV)=1
+    let rawNu;
+    let rawNv;
+    if (basis.mapRotationCwDeg === 90) {
+      // 시계 방향 90° 회전 정렬 (예: 미래혁신관):
+      // - 실제 남(minV)->북(maxV) = 도면 좌(0)->우(1)
+      // - 실제 서(minU, 주출입구)->동(maxU, 내부) = 도면 상(0)->하(1)
+      rawNu = (v - basis.minV) / basis.spanV;
+      rawNv = (u - basis.minU) / basis.spanU;
+    } else {
+      rawNu = (u - basis.minU) / basis.spanU;
+      rawNv = (basis.maxV - v) / basis.spanV; // 북쪽(maxV)=0, 남쪽(minV)=1
+    }
     const isInside = rawNu >= -0.25 && rawNu <= 1.25 && rawNv >= -0.25 && rawNv <= 1.25;
 
     return {
@@ -447,8 +477,15 @@
    */
   function normalizedUVToGps(buildingId, nu, nv) {
     const basis = getBuildingGeoBasis(buildingId);
-    const u = basis.minU + nu * basis.spanU;
-    const v = basis.maxV - nv * basis.spanV;
+    let u;
+    let v;
+    if (basis.mapRotationCwDeg === 90) {
+      u = basis.minU + nv * basis.spanU;
+      v = basis.minV + nu * basis.spanV;
+    } else {
+      u = basis.minU + nu * basis.spanU;
+      v = basis.maxV - nv * basis.spanV;
+    }
     const e = u * basis.cosT - v * basis.sinT;
     const n = u * basis.sinT + v * basis.cosT;
     return fromMeters(e, n, basis.centerLat, basis.centerLng);
@@ -503,16 +540,32 @@
 
   function gpsToPanelSvgXY(buildingId, floorData, rawLat, rawLng, options = {}) {
     const b = getFloorShellBounds(floorData);
+    const align = BUILDING_SVG_ALIGNMENT[buildingId] || null;
+    const ref = (align && align.referenceSvgBounds) || b;
     const { nu, nv, isInside, basis } = gpsToNormalizedUV(buildingId, rawLat, rawLng, options);
-    const x = b.minX + nu * (b.maxX - b.minX);
-    const y = b.minY + nv * (b.maxY - b.minY);
-    return { x, y, nu, nv, isInside, bounds: b, rotationDeg: basis.rotationDeg };
+    let x = ref.minX + nu * (ref.maxX - ref.minX);
+    let y = ref.minY + nv * (ref.maxY - ref.minY);
+    if (align && align.referenceSvgBounds) {
+      x = Math.max(b.minX, Math.min(b.maxX, x));
+      y = Math.max(b.minY, Math.min(b.maxY, y));
+    }
+    return {
+      x,
+      y,
+      nu,
+      nv,
+      isInside,
+      bounds: b,
+      rotationDeg: basis.rotationDeg + (basis.mapRotationCwDeg || 0),
+    };
   }
 
   function panelSvgXYToGps(buildingId, floorData, x, y) {
     const b = getFloorShellBounds(floorData);
-    const nu = (x - b.minX) / Math.max(1, b.maxX - b.minX);
-    const nv = (y - b.minY) / Math.max(1, b.maxY - b.minY);
+    const align = BUILDING_SVG_ALIGNMENT[buildingId] || null;
+    const ref = (align && align.referenceSvgBounds) || b;
+    const nu = (x - ref.minX) / Math.max(1, ref.maxX - ref.minX);
+    const nv = (y - ref.minY) / Math.max(1, ref.maxY - ref.minY);
     return normalizedUVToGps(buildingId, nu, nv);
   }
 

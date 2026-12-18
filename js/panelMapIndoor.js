@@ -1185,7 +1185,10 @@
 
         let matchedEntrance = null;
         if (options.autoStartEntranceRoute) {
-          matchedEntrance = this.findNearestEntranceSector(data, options.approachLat, options.approachLng);
+          matchedEntrance =
+            (options.entranceId && global.SuwonBuildingMap.findSector(data, options.entranceId)) ||
+            this.getFixedMainEntranceSector(data) ||
+            this.findNearestEntranceSector(data, options.approachLat, options.approachLng);
           if (matchedEntrance) {
             this.startId = matchedEntrance.id;
             this.originEndpoint = this.makeEndpointFromSector(data, matchedEntrance);
@@ -1223,9 +1226,24 @@
       }
     }
 
+    matchesRoomNumberToken(roomNumber, normToken) {
+      if (!roomNumber || !normToken) return false;
+      const clean = String(roomNumber).toLowerCase().replace(/\s+/g, '');
+      const target = String(normToken).toLowerCase().replace(/\s+/g, '').replace(/호$/, '');
+      if (!target) return false;
+      if (clean.replace(/호$/, '') === target) return true;
+      return clean
+        .split(/[\/,]/)
+        .map((p) => p.replace(/호$/, '').trim())
+        .some((p) => p === target);
+    }
+
     findSectorInBuilding(data, query, preferredFloor = null) {
       if (!data || !query) return null;
-      const normQ = String(query).toLowerCase().replace(/\s+/g, '').replace(/호$/, '');
+      const rawNorm = String(query).toLowerCase().replace(/\s+/g, '');
+      const normQ = rawNorm.replace(/호$/, '');
+      const leadingNumMatch = rawNorm.match(/^([b]?\d{2,4})호(?:\s*\/\s*\d+호)?\s*\(/i);
+      const leadingNum = leadingNumMatch ? leadingNumMatch[1] : null;
       const desiredFloor = preferredFloor ? String(preferredFloor).toUpperCase() : null;
       const allSectors = global.SuwonBuildingMap.listSectors(data, null, { excludeVoids: true });
 
@@ -1233,14 +1251,19 @@
         allSectors.find(
           (s) =>
             (!desiredFloor || s.floor === desiredFloor) &&
-            s.roomNumber &&
-            String(s.roomNumber).toLowerCase().replace(/\s+/g, '').replace(/호$/, '') === normQ
+            (this.matchesRoomNumberToken(s.roomNumber, normQ) ||
+              (leadingNum && this.matchesRoomNumberToken(s.roomNumber, leadingNum)))
         ) ||
         allSectors.find(
           (s) =>
-            s.roomNumber &&
-            String(s.roomNumber).toLowerCase().replace(/\s+/g, '').replace(/호$/, '') === normQ
+            this.matchesRoomNumberToken(s.roomNumber, normQ) ||
+            (leadingNum && this.matchesRoomNumberToken(s.roomNumber, leadingNum))
         ) ||
+        allSectors.find((s) => {
+          const n1 = String(s.name || '').toLowerCase().replace(/\s+/g, '');
+          const n2 = String(s.shortLabel || '').toLowerCase().replace(/\s+/g, '');
+          return (n1 && n1 === rawNorm) || (n2 && n2 === rawNorm);
+        }) ||
         null;
 
       if (!found && desiredFloor) {
@@ -1266,8 +1289,28 @@
       return fids.includes('1F') ? '1F' : fids[0];
     }
 
+    getFixedMainEntranceSector(data, excludeSectorId = null) {
+      if (!data || data.buildingId !== 'future_innovation') return null;
+      if (excludeSectorId === '2F_ent_d2') return null;
+      const allSectors = global.SuwonBuildingMap.listSectors(data, null, { excludeVoids: true });
+      return (
+        allSectors.find((s) => s.id === '2F_ent_d2') ||
+        allSectors.find(
+          (s) =>
+            s.type === 'entrance' &&
+            s.floor === '2F' &&
+            /주출입구/.test(`${s.shortLabel || ''} ${s.name || ''}`)
+        ) ||
+        null
+      );
+    }
+
     findNearestEntranceSector(data, approachLat, approachLng, excludeSectorId = null) {
       if (!data) return null;
+      // 미래혁신관은 외부 접근 방향과 무관하게 항상 2F 주출입구(2F_ent_d2)로 단일 진입 고정
+      const fixedMain = this.getFixedMainEntranceSector(data, excludeSectorId);
+      if (fixedMain) return fixedMain;
+
       const allSectors = global.SuwonBuildingMap.listSectors(data, null, { excludeVoids: true });
       const groundFloor = this.getMainEntranceFloor(data);
       const isMainEntranceSector = (sec) =>
@@ -1387,7 +1430,7 @@
         sectorId: sec.id,
         floorId: fl,
         sectorLabel: cleanSecLbl,
-        roomQuery: sec.roomNumber || cleanSecLbl,
+        roomQuery: cleanSecLbl || sec.roomNumber,
         label: `${shortBldg} ${fl ? fl + ' ' : ''}${cleanSecLbl}`.trim(),
       };
     }
@@ -1785,8 +1828,8 @@
         });
         // 정확한 호수 일치 우선 정렬
         curMatches.sort((a, b) => {
-          const aExact = a.roomNumber && a.roomNumber.toLowerCase().replace(/호$/, '') === digitsOnly ? 0 : 1;
-          const bExact = b.roomNumber && b.roomNumber.toLowerCase().replace(/호$/, '') === digitsOnly ? 0 : 1;
+          const aExact = this.matchesRoomNumberToken(a.roomNumber, digitsOnly) ? 0 : 1;
+          const bExact = this.matchesRoomNumberToken(b.roomNumber, digitsOnly) ? 0 : 1;
           return aExact - bExact;
         });
         if (curMatches.length) {
@@ -1829,7 +1872,8 @@
               const rn = String(s.roomNumber || '').toLowerCase().replace(/\s+/g, '').replace(/호$/, '');
               const nm1 = String(s.name || '').toLowerCase().replace(/\s+/g, '');
               const nm2 = String(s.shortLabel || '').toLowerCase().replace(/\s+/g, '');
-              if (rn && (rn === roomTokenNorm || (!isNumericToken && rn.includes(roomTokenNorm)))) return true;
+              if (this.matchesRoomNumberToken(s.roomNumber, roomTokenNorm)) return true;
+              if (rn && !isNumericToken && rn.includes(roomTokenNorm)) return true;
               const matchName = (txt) =>
                 txt &&
                 txt.includes(roomTokenNorm) &&
@@ -2303,12 +2347,17 @@
 
     formatSectorLabel(sec) {
       if (!sec) return '선택 공간';
+      const shortLbl = String(sec.shortLabel || '').trim();
+      const fullName = String(sec.name || '').trim();
       if (sec.roomNumber) {
         const rn = String(sec.roomNumber).trim();
+        // 도면 라벨 자체가 "NNN호(방 이름)" / "101호/102호(전산실)" 형식이면 그대로 통일 표기
+        if (shortLbl && /\d+호(?:\s*\/\s*\d+호)?\s*\(/.test(shortLbl)) return shortLbl;
+        if (fullName && /\d+호(?:\s*\/\s*\d+호)?\s*\(/.test(fullName)) return fullName;
         if (/호(\s|$)/.test(rn) || /[가-힣]/.test(rn)) return rn;
         return `${rn}호`;
       }
-      return sec.shortLabel || sec.name || sec.id;
+      return shortLbl || fullName || sec.id;
     }
 
     handleSectorPick(sec) {
