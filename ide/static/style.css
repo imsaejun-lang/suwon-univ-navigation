@@ -1,0 +1,47 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', Pretendard, sans-serif; background: #0d1117; color: #c9d1d9; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+header { height: 46px; background: #161b22; border-bottom: 1px solid #30363d; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+header .title { font-weight: 700; font-size: 14px; color: #58a6ff; }
+header .workspace { font-size: 12px; color: #8b949e; margin-left: 12px; }
+header .controls { display: flex; align-items: center; gap: 8px; }
+input, select, button, textarea { font-family: inherit; }
+.model-select { background: #0d1117; border: 1px solid #30363d; color: #c9d1d9; padding: 4px 8px; border-radius: 6px; font-size: 12px; min-width: 240px; }
+.thinking-select { background: #0d1117; border: 1px solid #30363d; color: #c9d1d9; padding: 4px 8px; border-radius: 6px; font-size: 12px; min-width: 145px; }
+.model-input { background: #0d1117; border: 1px solid #30363d; color: #c9d1d9; padding: 4px 8px; border-radius: 6px; font-size: 12px; width: 170px; }
+.btn { background: #21262d; border: 1px solid #30363d; color: #c9d1d9; padding: 5px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+.btn:hover { background: #30363d; }
+.btn-primary { background: #238636; border-color: #2ea043; color: #fff; }
+.btn-primary:hover { background: #2ea043; }
+.main { flex: 1; display: flex; overflow: hidden; }
+/* 좌측 사이드바 */
+.sidebar { width: 250px; background: #161b22; border-right: 1px solid #30363d; display: flex; flex-direction: column; }
+.panel-header { padding: 10px 12px; font-size: 12px; font-weight: 600; color: #8b949e; border-bottom: 1px solid #30363d; display: flex; justify-content: space-between; align-items: center; }
+.file-list { flex: 1; overflow-y: auto; padding: 6px; }
+.file-item { padding: 6px 8px; border-radius: 5px; font-size: 12px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.file-item:hover { background: #21262d; }
+.file-item.active { background: #1f6feb33; color: #58a6ff; font-weight: 600; }
+.chat-history { height: 220px; border-top: 1px solid #30363d; display: flex; flex-direction: column; }
+.session-list { flex: 1; overflow-y: auto; padding: 6px; }
+.session-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px; border-radius: 5px; font-size: 12px; cursor: pointer; }
+.session-item:hover { background: #21262d; }
+.session-item.active { background: #30363d; color: #fff; }
+.session-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.del-btn { color: #8b949e; margin-left: 6px; font-size: 11px; }
+.del-btn:hover { color: #f85149; }
+/* 중앙 에디터 */
+.editor-pane { flex: 1; display: flex; flex-direction: column; border-right: 1px solid #30363d; background: #0d1117; min-width: 0; }
+.editor-bar { height: 38px; background: #161b22; border-bottom: 1px solid #30363d; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font-size: 12px; }
+#codeEditor { flex: 1; width: 100%; background: #0d1117; color: #e6edf3; border: none; padding: 14px; font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; line-height: 1.5; resize: none; outline: none; }
+/* 우측 채팅 */
+.chat-pane { width: 430px; display: flex; flex-direction: column; background: #161b22; }
+.messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.msg { padding: 10px 12px; border-radius: 8px; font-size: 13px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; }
+.msg.user { background: #1f6feb26; border: 1px solid #1f6feb55; align-self: flex-end; max-width: 90%; }
+.msg.model { background: #21262d; border: 1px solid #30363d; align-self: flex-start; width: 100%; }
+.actions-box { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+.badge { font-size: 11px; padding: 2px 7px; border-radius: 10px; background: #0d1117; border: 1px solid #30363d; color: #7ee787; }
+.badge.read, .badge.scan { color: #79c0ff; }
+.badge.delete { color: #ff7b72; }
+.chat-input-box { padding: 10px; border-top: 1px solid #30363d; display: flex; flex-direction: column; gap: 8px; }
+#promptInput { width: 100%; height: 76px; background: #0d1117; border: 1px solid #30363d; color: #c9d1d9; border-radius: 6px; padding: 8px; font-size: 13px; resize: none; outline: none; }
+.input-footer { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #8b949e; }

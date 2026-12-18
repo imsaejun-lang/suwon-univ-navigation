@@ -8,7 +8,7 @@
 (function (global) {
   'use strict';
 
-  const DEFAULT_BASE_URL = './suwon-univ-navigation-penelmap/suwon_building_maps_revised';
+  const DEFAULT_BASE_URL = './suwon-univ-navigation-penelmap/suwon_building_maps_revised2';
 
   const CAMPUS_TO_PANEL_ID = {
     humanities_college: 'humanities_college',
@@ -1117,7 +1117,7 @@
         }
 
         const fids = global.SuwonBuildingMap.getFloorIds(data);
-        let initialFloor = fids.includes('1F') ? '1F' : fids[0];
+        let initialFloor = this.getMainEntranceFloor(data);
         if (options.floorId && fids.includes(String(options.floorId).toUpperCase())) {
           initialFloor = String(options.floorId).toUpperCase();
         }
@@ -1258,11 +1258,22 @@
       return found;
     }
 
+    getMainEntranceFloor(data) {
+      if (!data || !global.SuwonBuildingMap) return '1F';
+      const fids = global.SuwonBuildingMap.getFloorIds(data);
+      const preferred = data.mainEntranceFloor && String(data.mainEntranceFloor).toUpperCase();
+      if (preferred && fids.includes(preferred)) return preferred;
+      return fids.includes('1F') ? '1F' : fids[0];
+    }
+
     findNearestEntranceSector(data, approachLat, approachLng, excludeSectorId = null) {
       if (!data) return null;
       const allSectors = global.SuwonBuildingMap.listSectors(data, null, { excludeVoids: true });
-      const fids = global.SuwonBuildingMap.getFloorIds(data);
-      const groundFloor = fids.includes('1F') ? '1F' : fids[0];
+      const groundFloor = this.getMainEntranceFloor(data);
+      const isMainEntranceSector = (sec) =>
+        Boolean(sec) &&
+        sec.type === 'entrance' &&
+        /주출입구/.test(`${sec.shortLabel || ''} ${sec.name || ''}`);
 
       const filterExcluded = (list) =>
         excludeSectorId ? list.filter((s) => s.id !== excludeSectorId) : list;
@@ -1301,15 +1312,20 @@
       if (!pool.length) return null;
 
       if (!Number.isFinite(approachLat) || !Number.isFinite(approachLng) || !global.IndoorGpsEngine) {
-        // 접근 GPS가 없는 경우 1F 정면(하단 중앙)에 가장 가까운 연결 출입구/로비 섹터 우선
+        // 접근 GPS가 없는 경우 주출입구 층(mainEntranceFloor, 예: 미래혁신관 2F)의 주출입구 우선
+        const groundPool = pool.filter((s) => s.floor === groundFloor);
+        const preferredPool = groundPool.length ? groundPool : pool;
+        const explicitMain = preferredPool.find((s) => isMainEntranceSector(s));
+        if (explicitMain) return explicitMain;
+
         const gFl = global.SuwonBuildingMap.getFloor(data, groundFloor);
         if (gFl && global.IndoorGpsEngine) {
           const b = global.IndoorGpsEngine.getFloorShellBounds(gFl);
           const frontX = (b.minX + b.maxX) / 2;
           const frontY = b.maxY;
-          let best = pool[0];
+          let best = preferredPool[0];
           let bestD = Infinity;
-          pool.forEach((sec) => {
+          preferredPool.forEach((sec) => {
             const bonus = sec.type === 'entrance' ? 0.5 : 1.0;
             const d = Math.hypot(sec.center[0] - frontX, sec.center[1] - frontY) * bonus;
             if (d < bestD) {
@@ -1319,7 +1335,7 @@
           });
           return best;
         }
-        return pool.find((s) => s.floor === groundFloor) || pool[0];
+        return preferredPool[0];
       }
 
       let best = pool[0];
@@ -1328,7 +1344,9 @@
         const fl = global.SuwonBuildingMap.getFloor(data, sec.floor);
         if (!fl) return;
         const mapped = global.IndoorGpsEngine.gpsToPanelSvgXY(data.buildingId, fl, approachLat, approachLng);
-        const d = Math.hypot(sec.center[0] - mapped.x, sec.center[1] - mapped.y) * (sec.floor === groundFloor ? 0.85 : 1.0);
+        const floorFactor = sec.floor === groundFloor ? 0.85 : 1.0;
+        const mainFactor = isMainEntranceSector(sec) ? 0.95 : 1.0;
+        const d = Math.hypot(sec.center[0] - mapped.x, sec.center[1] - mapped.y) * floorFactor * mainFactor;
         if (d < bestDist) {
           bestDist = d;
           best = sec;
@@ -2915,6 +2933,7 @@
       if (!this.dom.floorPills || !this.curData) return;
       const startSec = this.startId ? global.SuwonBuildingMap.findSector(this.curData, this.startId) : null;
       const endSec = this.endId ? global.SuwonBuildingMap.findSector(this.curData, this.endId) : null;
+      const mainEntFl = this.getMainEntranceFloor(this.curData);
 
       this.dom.floorPills.querySelectorAll('.pm-floor-pill').forEach((pill) => {
         const fid = pill.dataset.floor;
@@ -2939,6 +2958,9 @@
         } else if (isEndFl) {
           tagEl.textContent = '도착';
           tagEl.className = 'pm-fp-tag end';
+        } else if (fid === mainEntFl) {
+          tagEl.textContent = '주입구';
+          tagEl.className = 'pm-fp-tag entrance';
         } else {
           tagEl.textContent = '';
           tagEl.className = 'pm-fp-tag';

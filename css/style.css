@@ -9825,6 +9825,11 @@ button {
   color: #ffffff;
 }
 
+.pm-fp-tag.entrance {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
 .pm-route-panel {
   display: flex;
   flex-direction: column;

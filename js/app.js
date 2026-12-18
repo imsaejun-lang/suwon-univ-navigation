@@ -3113,7 +3113,7 @@
   }
 
   /**
-   * 해당 건물에 실제로 존재하는 층수 목록만 추출 (suwon_building_maps_revised 전 23개동 반영)
+   * 해당 건물에 실제로 존재하는 층수 목록만 추출 (suwon_building_maps_revised2 전 23개동 반영)
    */
   function getAvailableFloorsForBuilding(buildingId) {
     if (panelMapIndoor && panelMapIndoor.catalog && Array.isArray(panelMapIndoor.catalog.buildings)) {
@@ -3339,6 +3339,19 @@
         state.activeRoutePreference
       );
       if (ent) exitEntName = `${ent.entryFloor.replace('F', '층')} ${ent.name}`;
+    } else if (panelMapIndoor && panelMapIndoor.catalog && Array.isArray(panelMapIndoor.catalog.buildings)) {
+      const panelId =
+        window.PanelMapIndoorController &&
+        window.PanelMapIndoorController.resolvePanelBuildingId(bld.id);
+      const meta = panelMapIndoor.catalog.buildings.find(
+        (item) => item.id === panelId || item.id === bld.id
+      );
+      if (meta && meta.mainEntranceFloor) {
+        const entFlKo = String(meta.mainEntranceFloor)
+          .replace(/^B(\d+)F$/i, '지하 $1층')
+          .replace(/F$/i, '층');
+        exitEntName = `${entFlKo} 주출입구`;
+      }
     }
 
     dom.floorSelectIntegratedPreview.innerHTML = `
@@ -5281,7 +5294,7 @@
     // (IT대학은 IndoorNavigator 단일 엔진과 100% 실시간 공유)
     if (window.PanelMapIndoorController && window.SuwonBuildingMap) {
       panelMapIndoor = new window.PanelMapIndoorController({
-        baseUrl: './suwon-univ-navigation-penelmap/suwon_building_maps_revised',
+        baseUrl: './suwon-univ-navigation-penelmap/suwon_building_maps_revised2',
         indoorNav,
         onShowToast: (msg) => showToast(msg),
         onSpeak: (text) => {
